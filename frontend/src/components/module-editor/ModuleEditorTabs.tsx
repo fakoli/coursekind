@@ -40,18 +40,14 @@ export function ModuleEditorTabs({
 
   return (
     <div className="border-b border-gray-200">
-      <nav aria-label="Module editor activities" className="-mb-px flex flex-wrap gap-x-4 sm:gap-x-8">
+      <nav aria-label="Module editor activities" className="collection-tabs activity-tabs">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
             aria-pressed={activeTab === tab.key}
             onClick={() => onTabChange(tab.key)}
-            className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-              activeTab === tab.key
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
+            className="font-medium text-sm flex items-center gap-2"
           >
             {tab.icon}
             {tab.label}
