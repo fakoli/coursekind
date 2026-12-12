@@ -414,11 +414,7 @@ function StudyModule() {
           {module.content_markdown.trim() && <button
             aria-pressed={activeTab === 'content'}
             onClick={() => setActiveTab('content')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-              activeTab === 'content'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
+            className="font-medium text-sm flex items-center gap-2"
           >
             <BookOpen className="w-4 h-4" />
             Content
@@ -427,11 +423,7 @@ function StudyModule() {
             <button
               aria-pressed={activeTab === 'flashcards'}
               onClick={() => setActiveTab('flashcards')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-                activeTab === 'flashcards'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
+              className="font-medium text-sm flex items-center gap-2"
             >
               <FileText className="w-4 h-4" />
               Flashcards ({module.flashcards.length})
@@ -441,11 +433,7 @@ function StudyModule() {
             <button
               aria-pressed={activeTab === 'quiz'}
               onClick={() => setActiveTab('quiz')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-                activeTab === 'quiz'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
+              className="font-medium text-sm flex items-center gap-2"
             >
               <HelpCircle className="w-4 h-4" />
               Quiz ({allQuizQuestions.length})
@@ -455,11 +443,7 @@ function StudyModule() {
             <button
               aria-pressed={activeTab === 'practice'}
               onClick={() => setActiveTab('practice')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-                activeTab === 'practice'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
+              className="font-medium text-sm flex items-center gap-2"
             >
               <Code className="w-4 h-4" />
               Practice

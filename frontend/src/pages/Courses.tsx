@@ -96,25 +96,17 @@ export function Courses() {
         <nav aria-label="Course collections" className="collection-tabs">
           <button
             aria-pressed={activeTab === 'mine'} onClick={() => handleTabChange('mine')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'mine'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
+            className="font-medium text-sm"
           >
             My Courses
           </button>
           <button
             aria-pressed={activeTab === 'discover'} onClick={() => handleTabChange('discover')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'discover'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
+            className="font-medium text-sm"
           >
             Discover
           </button>
-          <button aria-pressed={activeTab === 'shared'} onClick={() => handleTabChange('shared')} className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'shared' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500'}`}>Shared with me</button>
+          <button aria-pressed={activeTab === 'shared'} onClick={() => handleTabChange('shared')} className="font-medium text-sm">Shared with me</button>
         </nav>
       </div>
 

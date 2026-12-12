@@ -41,7 +41,8 @@ export function CourseDetail() {
   const { success, error: showError } = useToast();
 
   const { data, isLoading, error } = useCourse(courseId || '');
-  const { data: progressData, isLoading: progressLoading } = useCourseProgress(courseId || '');
+  const progress = useCourseProgress(courseId || '');
+  const progressData = progress.data;
   const deleteCourse = useDeleteCourse();
   const deleteModule = useDeleteModule();
   const reorderModules = useReorderModules();
@@ -112,7 +113,10 @@ export function CourseDetail() {
   const { course, modules } = data;
   const colors = difficultyColors[course.difficulty];
   const nextModule = modules.find(module => moduleProgressMap.get(module.id)?.status !== 'completed') ?? modules[0];
-  const studyLabel = progressData?.completion_percentage === 100 ? 'Review course' : progressData?.modules?.some(module => module.status !== 'not_started') ? 'Continue learning' : 'Start learning';
+  const hasStarted = progressData?.modules?.some(module => module.status !== 'not_started');
+  const studyLabel = progressData?.completion_percentage === 100
+    ? 'Review course'
+    : hasStarted ? 'Continue learning' : 'Start learning';
   const isEditable = course.source === 'database' && course.author_id === user?.id;
 
   return (
@@ -146,17 +150,28 @@ export function CourseDetail() {
           </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2">
-          {nextModule && !progressLoading && <Link className="study-action" to={`/courses/${course.id}/modules/${nextModule.id}`}>{studyLabel}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>}
-        {isEditable && (
-          <div className="flex flex-wrap items-center gap-2">
-            <OpenInWorkspace kind="course" id={course.id} title={course.title} />
-            <Button variant="secondary" onClick={() => navigate(`/courses/${courseId}/edit`)}>
-              <Edit className="w-4 h-4 mr-2" />
-              Edit
-            </Button>
-
-          </div>
-        )}
+          {nextModule && progress.isSuccess && progress.fetchStatus === 'idle' && (
+            <Link className="study-action" to={`/courses/${course.id}/modules/${nextModule.id}`}>
+              {studyLabel}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+          {nextModule && progress.isError && (
+            <>
+              <span role="alert">Could not load your progress.</span>
+              <Button variant="secondary" disabled={progress.isFetching} onClick={() => void progress.refetch()}>
+                Retry progress
+              </Button>
+            </>
+          )}
+          {isEditable && (
+            <div className="flex flex-wrap items-center gap-2">
+              <OpenInWorkspace kind="course" id={course.id} title={course.title} />
+              <Button variant="secondary" onClick={() => navigate(`/courses/${courseId}/edit`)}>
+                <Edit className="w-4 h-4 mr-2" />
+                Edit
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

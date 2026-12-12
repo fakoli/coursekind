@@ -47,11 +47,7 @@ export function ModuleEditorTabs({
             type="button"
             aria-pressed={activeTab === tab.key}
             onClick={() => onTabChange(tab.key)}
-            className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
-              activeTab === tab.key
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
+            className="font-medium text-sm flex items-center gap-2"
           >
             {tab.icon}
             {tab.label}

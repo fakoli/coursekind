@@ -3,18 +3,25 @@ import type { Locator, Page } from '@playwright/test';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+async function expectTouchHeight(target: Locator) {
+  // Wait for the page entrance animation to settle before measuring the tap target.
+  await expect.poll(async () => (await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+}
+
 test('SUPPORT-03 — mobile browsing leads directly into study with reachable activities', async ({ page, world }) => {
   await login(page, world.author);
   await page.goto('/courses');
   const create = page.getByRole('button', { name: 'Create Course', exact: true });
-  expect((await create.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectTouchHeight(create);
   await page.getByRole('link', { name: world.course.title, exact: true }).tap();
   await page.getByRole('link', { name: 'Start learning', exact: true }).tap();
   await expect(page).toHaveURL(`/courses/${world.course.id}/modules/${world.lessons[0].id}`);
   const activities = page.getByRole('navigation', { name: 'Module study activities' });
-  for (const button of await activities.getByRole('button').all()) {
+  const buttons = activities.getByRole('button');
+  await expect(buttons).toHaveCount(4);
+  for (const button of await buttons.all()) {
+    await expectTouchHeight(button);
     const bounds = await button.boundingBox();
-    expect(bounds!.height).toBeGreaterThanOrEqual(44);
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
     await button.tap();
