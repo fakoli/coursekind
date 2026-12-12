@@ -240,6 +240,15 @@ test('SUPPORT-02 — mobile navigation, keyboard tabs/dialogs and missing-route 
   await page.keyboard.press('Space');
   await expect(sandbox).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Code Sandbox Configuration')).toBeVisible();
+  await page.goto('/paths');
+  const collections = page.getByRole('navigation', { name: 'Path collections' });
+  const active = collections.getByRole('button', { name: 'My Paths', exact: true });
+  await collections.getByRole('button', { name: 'Following', exact: true }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(active).toBeFocused();
+  await expect(active).toHaveAttribute('aria-pressed', 'true');
+  await expect(active).toHaveCSS('outline-style', 'solid');
+  await expect(active).toHaveCSS('outline-width', '2px');
   await page.goto(`/paths/${world.path.id}`);
   await page.getByRole('button', { name: 'Delete', exact: true }).focus();
   await page.keyboard.press('Enter');

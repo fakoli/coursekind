@@ -77,9 +77,9 @@ export function LearningPaths() {
       </div>
 
       <nav aria-label="Path collections" className="collection-tabs">
-        <Button aria-pressed={tab === 'mine'} variant={tab === 'mine' ? 'primary' : 'secondary'} onClick={() => setTab('mine')}>My Paths</Button>
-        <Button aria-pressed={tab === 'following'} variant={tab === 'following' ? 'primary' : 'secondary'} onClick={() => setTab('following')}>Following</Button>
-        <Button aria-pressed={tab === 'discover'} variant={tab === 'discover' ? 'primary' : 'secondary'} onClick={() => setTab('discover')}>Public & shared paths</Button>
+        <button type="button" className="font-medium text-sm" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My Paths</button>
+        <button type="button" className="font-medium text-sm" aria-pressed={tab === 'following'} onClick={() => setTab('following')}>Following</button>
+        <button type="button" className="font-medium text-sm" aria-pressed={tab === 'discover'} onClick={() => setTab('discover')}>Public & shared paths</button>
       </nav>
       {tab === 'following' && <p className="text-sm text-gray-600">Paths you follow. Deleted paths and paths you can no longer access are removed from this list.</p>}
       {(tab === 'discover' && discovery.isError || tab === 'following' && following.isError) && <p role="alert">Could not load paths. Please try again.</p>}

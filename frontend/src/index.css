@@ -48,6 +48,10 @@
   background: white;
   box-shadow: 0 1px 3px #0f172a15;
 }
+.collection-tabs button:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: -2px;
+}
 .safe-area-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: max(1rem, 16px); }
