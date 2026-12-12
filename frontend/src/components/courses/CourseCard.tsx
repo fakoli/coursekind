@@ -27,6 +27,7 @@ const defaultThumbnails: Record<CourseDifficulty, string> = {
 export function CourseCard({ course, onOptions, onAddToPath, showAuthor = true }: CourseCardProps) {
   const colors = difficultyColors[course.difficulty];
   const titleId = useId();
+  const pathBreakdown = `${course.own_path_count ?? 0} by author · ${course.other_path_count ?? 0} by others`;
 
   return (
     <div className="group min-w-0">
@@ -34,6 +35,7 @@ export function CourseCard({ course, onOptions, onAddToPath, showAuthor = true }
         <Link
           to={`/courses/${course.id}`}
           aria-labelledby={titleId}
+          title={`${course.ai_enabled ? 'AI-Assisted Course · ' : ''}Learning paths · ${pathBreakdown}`}
           className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         />
         <CardContent className="flex flex-col h-full">
@@ -50,9 +52,7 @@ export function CourseCard({ course, onOptions, onAddToPath, showAuthor = true }
                     {course.title}
                   </h3>
                   {course.ai_enabled && (
-                    <span title="AI-Assisted Course">
-                      <Sparkles className="w-4 h-4 text-amber-500" aria-hidden="true" />
-                    </span>
+                    <Sparkles className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
                   )}
                 </div>
                 {showAuthor && (
@@ -97,12 +97,10 @@ export function CourseCard({ course, onOptions, onAddToPath, showAuthor = true }
           <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
               <span>{course.module_count} {course.module_count === 1 ? 'module' : 'modules'}</span>
-              {(
-                <div className="flex min-w-0 items-start gap-1">
-                  <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span title={`${course.own_path_count ?? 0} by author · ${course.other_path_count ?? 0} by others`}>{course.times_added} {course.times_added === 1 ? 'path' : 'paths'}</span>
-                </div>
-              )}
+              <div className="flex min-w-0 items-start gap-1">
+                <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{course.times_added} {course.times_added === 1 ? 'path' : 'paths'}</span>
+              </div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${colors.bg} ${colors.text}`}>
               {course.difficulty}

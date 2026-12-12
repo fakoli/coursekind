@@ -27,6 +27,12 @@ test('SUPPORT-03 — mobile browsing leads directly into study with reachable ac
     await button.tap();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveCSS('font-size', '28px');
+    expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  expect(await activities.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.goto(`/paths/${world.path.id}`);
   const move = page.getByRole('button', { name: `Move ${world.otherCourse.title} up`, exact: true });
   await move.tap();
@@ -55,6 +61,9 @@ test('SHARE-06 — mobile course and path sharing opens on demand and keeps draf
     await expect(recipient).toBeHidden();
     await toggle.tap();
     await expect(recipient).toHaveValue('unsaved@example.test');
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await expect(recipient).toHaveCSS('font-size', '32px');
+    await expect(page.getByLabel('Visibility')).toHaveCSS('font-size', '32px');
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   }
@@ -94,6 +103,7 @@ test('COURSE-06 — touch opens the whole course card and preserves separate act
   await page.getByLabel('Search courses').fill(world.otherCourse.title);
   expect((await searched).ok()).toBeTruthy();
   const publicCard = page.getByRole('article', { name: world.otherCourse.title, exact: true });
+  await expect(publicCard.getByRole('link')).toHaveAttribute('title', /\d+ by author · \d+ by others/);
   await tapSurface(page, publicCard.getByRole('button', { name: 'Add to Path' }));
   await expect(page.getByRole('dialog', { name: 'Add to Learning Path' })).toBeVisible();
   await expect(page).toHaveURL('/courses?tab=discover');

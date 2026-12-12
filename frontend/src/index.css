@@ -41,7 +41,7 @@
   color: #475569;
   background: transparent;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .collection-tabs button[aria-pressed="true"] {
   color: #312e81;
@@ -50,7 +50,7 @@
 }
 .safe-area-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
 @media (max-width: 639px) {
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: max(1rem, 16px); }
   #main-content { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -240,8 +240,14 @@ body {
   }
 }
 
-/* Four activity choices stay visible together on a phone. */
+/* Show two choices per row on phones, or one when enlarged text needs the space. */
 @media (max-width: 639px) {
-  .activity-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .activity-tabs button { justify-content: center; }
+  .activity-tabs { flex-wrap: wrap; }
+  .activity-tabs button {
+    flex: 1 1 max(40%, 9rem);
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
