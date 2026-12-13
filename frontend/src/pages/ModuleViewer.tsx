@@ -167,7 +167,8 @@ function StudyModule() {
   const rateFlashcard = useRateFlashcard();
 
   // Quiz generation hook
-  const { generateMoreQuizQuestions, isPendingQuiz } = useModuleGeneration();
+  const { generateMoreQuizQuestions } = useModuleGeneration();
+  const [extendingQuiz, setExtendingQuiz] = useState(false);
 
   // Create a map of flashcard index to rating for quick lookup
   const ratingsMap = useMemo(() => {
@@ -407,13 +408,19 @@ function StudyModule() {
   };
 
   const handleGenerateMoreQuestions = async () => {
-    if (!courseId || !moduleId) return;
-    const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
-    if (newQuestions) {
+    if (!courseId || !moduleId || extendingQuiz || isCompleting) return;
+    // A new draft must not start while generation or its follow-up save
+    // can still reset that draft. Publish the expanded set in one render.
+    setExtendingQuiz(true);
+    try {
+      const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
+      if (!newQuestions) return;
       const combined = [...extraQuizQuestions, ...newQuestions];
-      setExtraQuizQuestions(combined);
       await savePersonal({ action: 'save_state', extra_quiz_questions: combined });
+      setExtraQuizQuestions(combined);
       resetQuiz();
+    } finally {
+      setExtendingQuiz(false);
     }
   };
 
@@ -421,7 +428,7 @@ function StudyModule() {
   const currentRating = currentFlashcard ? ratingsMap.get(currentFlashcard.originalIndex) : undefined;
 
   const handleCompleteModule = async () => {
-    if (!courseId || !moduleId || isCompleting || quizSubmissionPending) return;
+    if (!courseId || !moduleId || isCompleting || quizSubmissionPending || extendingQuiz) return;
     setIsCompleting(true);
     try {
       if (activeTab === 'flashcards') await trackFlashcardReview();
@@ -668,14 +675,15 @@ function StudyModule() {
                     <Button
                       variant="secondary"
                       onClick={resetQuiz}
+                      disabled={extendingQuiz || isCompleting}
                     >
                       Retry Quiz
                     </Button>
                     {courseData?.course.ai_enabled && (
                       <Button
                         onClick={handleGenerateMoreQuestions}
-                        disabled={isPendingQuiz}
-                        isLoading={isPendingQuiz}
+                        disabled={extendingQuiz || isCompleting}
+                        isLoading={extendingQuiz}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
                         Generate More Questions
@@ -801,14 +809,14 @@ function StudyModule() {
         {nextModule ? (
           <Button
             onClick={handleCompleteModule}
-            disabled={quizSubmissionPending}
+            disabled={quizSubmissionPending || extendingQuiz}
             isLoading={isCompleting}
           >
             {nextModule.title}
             <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
         ) : (
-          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending} isLoading={isCompleting}>
+          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending || extendingQuiz} isLoading={isCompleting}>
             Finish
           </Button>
         )}

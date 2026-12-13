@@ -106,7 +106,7 @@ export function Dashboard() {
       {stats && <StatsGrid stats={stats} />}
 
       {/* Two-column layout: Activity feed and Action cards */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {!activityLoading && (
             <RecentActivityFeed activities={activityData?.activities ?? []} />

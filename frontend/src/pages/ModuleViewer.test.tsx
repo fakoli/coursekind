@@ -512,3 +512,39 @@ it('reveals a solution without replaying an earlier draft over another tab', asy
   expect(state.actions.at(-1)).toEqual({ action: 'save_state', event_id: expect.any(String), solution_seen: true });
   expect(state.personal.get('m1')?.practice_code).toBe('print(8)');
 });
+
+it('keeps retry locked until both generation and the personal question save settle', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  let finishGeneration!: () => void;
+  let finishSave!: () => void;
+  const generation = new Promise<void>(resolve => { finishGeneration = resolve; });
+  const saving = new Promise<void>(resolve => { finishSave = resolve; });
+  const originalFetch = globalThis.fetch;
+  const saveStarted = vi.fn();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/generate/quiz')) await generation;
+    if (init?.body && JSON.parse(String(init.body)).extra_quiz_questions) {
+      saveStarted();
+      await saving;
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  const generate = await screen.findByRole('button', { name: 'Generate More Questions' });
+  fireEvent.click(generate);
+  const retry = screen.getByRole('button', { name: 'Retry Quiz' });
+  expect(retry).toBeDisabled();
+  expect(generate).toBeDisabled();
+  finishGeneration();
+  await waitFor(() => expect(saveStarted).toHaveBeenCalledOnce());
+  expect(retry).toBeDisabled();
+  expect(generate).toBeDisabled();
+  expect(screen.queryByText('2. Extra question?')).not.toBeInTheDocument();
+  finishSave();
+  await screen.findByText('2. Extra question?');
+  expect(screen.getByRole('button', { name: '5' })).toBeEnabled();
+});

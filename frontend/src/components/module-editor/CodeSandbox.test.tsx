@@ -105,3 +105,24 @@ it('never marks errors, truncated output or placeholder text as matching', async
   await waitFor(() => expect(onExecuted).toHaveBeenCalledTimes(3));
   expect(onExecuted.mock.lastCall?.[1].output_matches).toBe(false);
 });
+
+it('locks edits and reset until a slow run finishes saving its result', async () => {
+  let resolveRun!: (value: typeof success) => void;
+  let resolveSave!: () => void;
+  vi.mocked(executeCode).mockReturnValueOnce(new Promise(resolve => { resolveRun = resolve; }));
+  const saving = new Promise<void>(resolve => { resolveSave = resolve; });
+  const onExecuted = vi.fn(() => saving);
+  render(<CodeSandbox sandbox={sandbox} onExecuted={onExecuted} />);
+  run();
+  const code = screen.getByLabelText('Practice code');
+  const reset = screen.getByRole('button', { name: 'Reset' });
+  expect(code).toBeDisabled();
+  expect(reset).toBeDisabled();
+  resolveRun(success);
+  await waitFor(() => expect(onExecuted).toHaveBeenCalledOnce());
+  expect(code).toBeDisabled();
+  expect(reset).toBeDisabled();
+  resolveSave();
+  await waitFor(() => expect(code).toBeEnabled());
+  expect(reset).toBeEnabled();
+});

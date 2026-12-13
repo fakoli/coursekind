@@ -34,7 +34,7 @@ A learner can use any available activity. A lesson can omit cards, quizzes or pr
 | [STUDY-05](../../frontend/e2e/modules-study.spec.ts#L276) | Solve a coding exercise and recover from errors. | Try starter code, errors and timeout. Inspect the solution if available, reset, edit again and reopen the saved personal work. |
 | [STUDY-06](../../frontend/e2e/modules-study.spec.ts#L302) | Stop after a lesson and return later. | Next records completion, Continue learning finds unfinished work, Finish persists 100% and Review course reopens the first lesson. |
 | [STUDY-07](../../frontend/e2e/learning-journeys.spec.ts#L12) | Practice a missed concept after finishing. | Compare a private card answer, correct a quiz mistake and test output. A day later, try a fresh follow-up. Revisit a missed answer the next day. Confirm completion and quiz scores stay intact. |
-| [STUDY-08](../../frontend/e2e/learning-journeys.spec.ts#L166) | Revisit a shared lesson after the author changes it. | Check old wording in the attempt history. Suppress changed or revoked questions in dashboard reviews. Restoring identical content makes its pending review eligible again. |
+| [STUDY-08](../../frontend/e2e/learning-journeys.spec.ts#L168) | Revisit a shared lesson after the author changes it. | Check old wording in the attempt history. Suppress changed or revoked questions in dashboard reviews. Restoring identical content makes its pending review eligible again. |
 | [PATH-05](../../frontend/e2e/paths-sharing.spec.ts#L107) | Work through several courses toward a goal. | Retain this learner's progress. Each course contributes equally using its fraction of completed modules. Empty or inaccessible courses contribute zero. |
 | [STATS-01](../../frontend/e2e/stats-ai-settings.spec.ts#L30) | See how often I studied this week. | Explicit activity counts. More than 30 minutes apart starts another session. Check sessions as they leave the rolling seven days. |
 | [STATS-02](../../frontend/e2e/stats-ai-settings.spec.ts#L50) | Understand my current and longest streak. | Repeats on the same local date count once. Check consecutive dates, yesterday, a missed day and preservation of the longest streak. |
@@ -103,12 +103,12 @@ These tasks support study and authoring across the product. Provider and deliver
 
 ## Other tasks visible in the product
 
-These are variants or supporting tasks without a distinct journey ID. Some already have coverage inside another scenario or a component test. Include them when planning walkthroughs without inflating the 49.
+These are variants or supporting tasks without a distinct journey ID. Some already have coverage inside another scenario or a component test. Include them when planning walkthroughs without counting them as separate journeys.
 
 | Actor | Task and entry point | Check separately |
 | --- | --- | --- |
 | Returning learner | [Pick a next action on the dashboard](../../frontend/src/pages/Dashboard.tsx) | Compare the empty state, Continue studying and the Continue Learning suggestions for a direct course and a followed path. Check the reason and destination after progress or loss of access. |
-| Learner | [Request more quiz questions](../../frontend/src/pages/ModuleViewer.tsx#L344) | Reopen personal additions, check the original quiz as a different learner and distinguish new questions from retries. |
+| Learner | [Request more quiz questions](../../frontend/src/pages/ModuleViewer.tsx#L410) | Reopen personal additions, check the original quiz as a different learner and distinguish new questions from retries. |
 | Learner | [Check profile and credits](../../frontend/src/pages/Settings.tsx) and [change time zone](../../frontend/src/components/common/TimezoneSettings.tsx) | Verify the balance after a generation and how activity near local midnight is presented after saving a zone. |
 | Author | [Open existing material in a workspace](../../frontend/src/components/workspace/OpenInWorkspace.tsx) | Enter from a course or path, reopen via [Workspaces](../../frontend/src/pages/Workspaces.tsx) and find drafts, job status, history and any read-only state. |
 | Curator | [Repair a linked path](../../frontend/src/pages/Workspace.tsx#L188) | Remove an unavailable reference, return to the workspace and verify remaining permitted material can still be used. |
