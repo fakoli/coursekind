@@ -1,3 +1,4 @@
+import { CasePractice } from '../components/CasePractice';
 import { useAuthContext } from '../components/common/AuthContext';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { checkPath } from '../api/weekly';
@@ -561,6 +562,7 @@ function StudyModule() {
               enableRunnable
               onCodeExecuted={handleExampleExecuted}
             />
+            {!!module.case_questions?.length && <CasePractice key={module.id} questions={module.case_questions} />}
             <Button className="mt-4" disabled={updateProgress.isPending} onClick={async () => {
               try {
                 await saveAction('read', { action: 'read_content' });

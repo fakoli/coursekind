@@ -564,6 +564,7 @@ export interface SandboxData {
 }
 
 export interface Module {
+  case_questions?: QuizQuestionData[];
   id: string;
   course_id: string;
   title: string;
