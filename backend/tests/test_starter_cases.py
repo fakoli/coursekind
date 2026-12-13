@@ -7,7 +7,7 @@ ROOT = Path(__file__).parents[1]
 def test_case_coverage_and_teaching_quality():
     cases = json.loads((ROOT / "starter_cases.json").read_text())
     courses = json.loads((ROOT / "starter_catalog.json").read_text())
-    keys = {c["slug"]+"/"+l["slug"] for c in courses for l in c["lessons"]}
+    keys = {c["slug"] + "/" + lesson["slug"] for c in courses for lesson in c["lessons"]}
     assert set(cases) == keys and len(cases) == 16
     seen = set()
     for case in cases.values():

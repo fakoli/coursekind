@@ -27,6 +27,7 @@ FLAGS = [
 ]
 LIMIT = 512 * 1024
 SLOTS = asyncio.Semaphore(2)
+CATALOG_SLOTS = asyncio.Semaphore(2)
 
 
 async def run(args, folder, stdin=b"", *, descriptor=None):
@@ -161,8 +162,12 @@ async def serve(reader, writer):
                 line = await reader.readline()
             if not line.endswith(b"\n"):
                 raise ValueError
-            async with SLOTS:
-                result = await handle(json.loads(line))
+            request = json.loads(line)
+            # Short catalog probes cannot wait behind long generations.
+            listing = set(request) == {"owner", "provider"}
+            async with asyncio.timeout(10 if listing else 145):
+                async with CATALOG_SLOTS if listing else SLOTS:
+                    result = await handle(request)
             output = json.dumps({"result": result}, ensure_ascii=False).encode()
             if len(output) > LIMIT:
                 raise ValueError

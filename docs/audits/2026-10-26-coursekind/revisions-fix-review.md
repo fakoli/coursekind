@@ -32,7 +32,7 @@
 
 ### Checks and review boundaries
 
-- Read the fixed `928d7f9..cc6fd8fc46270952af104347e271755e76ee68be` package once: the archived review notes.
+- Read the fixed `928d7f9..cc6fd8fc46270952af104347e271755e76ee68be` package once: [the original comparison](https://github.com/fakoli/coursekind/compare/928d7f9...cc6fd8fc46270952af104347e271755e76ee68be).
 - Read the appended implementation repair report and saved evidence tails. `/tmp/coursekind-task3-r1-green.txt` confirms 15 tests passed in four files; `/tmp/coursekind-task3-r1-build.txt` confirms a successful build with the known warning. Scoped lint success is reported by the worker, not independently rerun.
 - No git reruns, changed-file rereads, broad codebase inspection, test reruns, browser automation, production/index mutations, inference, merge, or deployment. Only this report was written.
 - Prior shared recall succeeded; shared retention previously failed with `memory_unavailable`. No successful shared-memory persistence is claimed.

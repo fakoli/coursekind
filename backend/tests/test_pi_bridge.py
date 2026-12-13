@@ -1,6 +1,8 @@
+import asyncio
 import json
 import sys
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -73,3 +75,13 @@ async def test_private_account(monkeypatch, tmp_path):
     kind = "oauth"
     assert await bridge.handle(request) == "lesson"
     assert await bridge.handle(dict(owner="owner", provider="pi_codex")) == ["gpt-6-astra"]
+
+
+async def test_catalog_has_capacity_during_generation(monkeypatch):
+    monkeypatch.setattr(bridge, "SLOTS", asyncio.Semaphore(0))
+    monkeypatch.setattr(bridge, "handle", AsyncMock(return_value=["gpt-6-astra"]))
+    reader = asyncio.StreamReader()
+    reader.feed_data(b'{"owner":"example","provider":"pi_codex"}\n')
+    writer = Mock(drain=AsyncMock())
+    await asyncio.wait_for(bridge.serve(reader, writer), timeout=1)
+    assert json.loads(writer.write.call_args.args[0]) == {"result": ["gpt-6-astra"]}

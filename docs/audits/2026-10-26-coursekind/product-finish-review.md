@@ -28,7 +28,7 @@
 
 - `frontend/src/components/workspace/RevisionPanel.tsx:267`: “Review saved manual change” still calls `setReview` directly, bypassing the new `openReview` trigger capture. `ChangeReview` now moves focus into its region, but Dismiss at line 284 then has no matching trigger (or a stale trigger from an earlier generated review). Route this button through `openReview` and cover manual-draft focus return. The analogous manual-save callback at line 259 also merits the same trigger handling.
 - `frontend/src/pages/Workspace.tsx:131`: the prominent Next: generate/review link only changes the fragment. If the user manually collapsed Plan, this primary action scrolls to a still-closed section, unlike the section navigation handler that explicitly opens it. Reuse that disclosure-opening behavior for the next-action link.
-- the archived review notes: build output retains the inherited Vite >500 kB chunk warning. It is disclosed and nonblocking for this scoped task; keep it tracked alongside the acknowledged existing four npm metadata findings rather than reporting pristine dependency/build output.
+- [task 5 report](https://github.com/fakoli/coursekind/commit/4744158d05c1a1f07b20c4e2ca2fd45152ab4f39#diff-cba694b3b4694c0c065f2dad1d69adb528af198b41a60ac3ab081686d4870e7dR29): build output retains the inherited Vite >500 kB chunk warning. It is disclosed and nonblocking for this scoped task; keep it tracked alongside the acknowledged existing four npm metadata findings rather than reporting pristine dependency/build output.
 
 ### Assessment
 

@@ -58,7 +58,11 @@ async def test_seeded_learning_cycle(tmp_path):
         await seed(db)
         assert await db.get("modules", lesson.id) == upgraded
         assert (await db.get("modules", summaries[1].id))["content_markdown"] == "Local notes"
-        assert len(await db.list("modules")) == 16
+        modules = await db.list("modules")
+        assert len(modules) == 16
+        prompts = [card["front"] for m in modules for card in m["flashcards"][2:]]
+        assert any(all(t in q for t in ("90 ms", "15 ms", "12 ms")) for q in prompts)
+        assert any("280 ms" in q and "50 ms" in q for q in prompts)
         with pytest.raises(ForbiddenException):
             await ModuleService(db).delete_module(course.id, lesson.id, "student")
     finally:

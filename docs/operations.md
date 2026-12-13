@@ -70,6 +70,8 @@ After an interrupted invitation, use **Check setup** in Admin. This verifies the
 
 ## Personal Pi service
 
+This integration is experimental. A Linux smoke test with Pi 1.10.0 confirmed a short Codex text response. Automated tests use simulated providers. They do not establish long-running token renewal, account quota enforcement or Gemini plan availability. Validate these on your host before relying on the bridge.
+
 This optional Linux integration is for one trusted owner on a dedicated CourseKind host. Leave both Pi settings unset for an Anvil-only default. API keys remain a per-learner choice. Read the [usage and data boundaries](local-codex-subscription.md) first.
 
 1. Use a dedicated unprivileged host account with Pi 1.10.0 and Python 3.11 or later. Sign in interactively in Pi using `/login openai-codex` or `/login google-ai-ultra`. Check the plan and extra-credit settings in the corresponding account. Google requires renewed sign-in after seven days. Recheck [supported plans](https://docs.pi.dev/latest/subscriptions) when upgrading Pi.

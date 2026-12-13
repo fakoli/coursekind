@@ -6,7 +6,7 @@
     "challenge": "Repeat the calculation with a negative audio value. Sketch a four-cell experiment crossing a gate change with a quiet or noisy room. Name a result that would make you roll back.",
     "checks": [
       {
-        "question": "An extra stream reads −6 with gate 0.5. What does it add?",
+        "question": "A mixer sums gated inputs. A stream reads −6 with gate 0.5. What does it add?",
         "options": [
           "3",
           "−3",
@@ -16,7 +16,7 @@
         "explanation": "A positive gate preserves the sign and halves the magnitude. The stream can reduce the combined signal."
       },
       {
-        "question": "The gate and microphone both changed. How can you isolate the gate effect?",
+        "question": "An audio gate and microphone both changed. How can you isolate the gate effect?",
         "options": [
           "Replay identical audio with each gate",
           "Use a louder speaker",
@@ -34,7 +34,7 @@
     "challenge": "Plot the next three steps for rates 0.25, 0.75 and 1. Explain why crossing the optimum once can be fine. Then describe a validation check on unfamiliar speakers.",
     "checks": [
       {
-        "question": "At w = 1 and rate 0.25, what is the next weight?",
+        "question": "For loss (w − 2)², take a gradient descent step from w = 1 at rate 0.25. What is the next weight?",
         "options": [
           "0.5",
           "1",
@@ -44,7 +44,7 @@
         "explanation": "The slope is −2. Subtracting a negative step adds 0.5 and moves toward 2."
       },
       {
-        "question": "What happens at rate 1 from w = 5?",
+        "question": "For loss (w − 2)², what happens with repeated gradient descent steps at rate 1 from w = 5?",
         "options": [
           "The weight alternates between 5 and −1",
           "It stops at 2",
@@ -90,7 +90,7 @@
     "challenge": "Compare two- and four-frame policies with a 65 ms pause immediately after playback starts. Give the first audible timestamp, time buffered and risk of silence for each.",
     "checks": [
       {
-        "question": "With three frames and the original timing, when is first sound?",
+        "question": "The first frame takes 90 ms. More frames arrive every 15 ms. Playback buffers three frames and adds 12 ms of device delay. When is first sound?",
         "options": [
           "132 ms",
           "147 ms",
@@ -100,7 +100,7 @@
         "explanation": "Frame three needs two extra intervals after 90 ms. Add the 12 ms device delay to 120 ms."
       },
       {
-        "question": "Each frame represents 20 ms but arrives every 25 ms indefinitely. What follows?",
+        "question": "Each audio frame plays for 20 ms but arrives every 25 ms indefinitely. What happens to a finite playback buffer?",
         "options": [
           "A larger initial buffer fixes throughput",
           "Every finite buffer eventually empties",
@@ -118,7 +118,7 @@
     "challenge": "Write the four intervals in the practice editor and check that they sum to the end-to-end time. Repeat for one idle request and one burst. Explain what you can infer from only two samples.",
     "checks": [
       {
-        "question": "Holding every other interval fixed, what is the new total after halving execution?",
+        "question": "A 280 ms request spends 50 ms in execution. What is the new total if only execution time is halved?",
         "options": [
           "140 ms",
           "230 ms",
@@ -128,7 +128,7 @@
         "explanation": "Only 25 ms disappear from the 280 ms total. The other intervals still occur."
       },
       {
-        "question": "Which comparison supports a queueing diagnosis?",
+        "question": "First-token latency rises with load. What comparison would support a queueing diagnosis?",
         "options": [
           "Two unrelated daily averages",
           "Matched traces split by load",
@@ -146,7 +146,7 @@
     "challenge": "Model one-second intervals in the practice editor. Clamp the queue at zero. Compare a five-second capacity boost during the burst with the same boost after it. Report peak backlog and recovery time.",
     "checks": [
       {
-        "question": "After the burst, arrivals stay at 30 per second. What happens?",
+        "question": "A queue holds 180 jobs. Arrivals and completions both stay at 30 per second. What happens to the backlog?",
         "options": [
           "The backlog remains at 180",
           "It clears in six seconds",
@@ -174,7 +174,7 @@
     "challenge": "Double the average answer length and assume each decode worker now completes five requests per second. Propose a new placement, a load test and an alert for a bottleneck shift.",
     "checks": [
       {
-        "question": "What does an extra prefill worker alone do to the original pipeline limit?",
+        "question": "Each request needs prefill and decode. Prefill handles 36 requests/s and decode handles 30. What does extra prefill capacity do to the pipeline limit?",
         "options": [
           "Raises it to 54",
           "Leaves it at 30",
@@ -184,7 +184,7 @@
         "explanation": "Decode still caps completed requests at 30 per second. Spare upstream work can accumulate between stages."
       },
       {
-        "question": "After adding one decode worker, what fraction of prefill capacity does 34 per second consume?",
+        "question": "Two prefill workers each handle 18 requests/s. Decode handles 40 in total. What fraction of prefill capacity do 34 requests/s consume?",
         "options": [
           "85%",
           "About 63%",
@@ -212,7 +212,7 @@
         "explanation": "Each task is one fiftieth of the sample. Two additional passes change the proportion by 0.04."
       },
       {
-        "question": "Why put paraphrases of one ticket in the same split?",
+        "question": "When separating training and evaluation data, why put paraphrases of one ticket in the same split?",
         "options": [
           "To keep near duplicates out of evaluation",
           "To maximize the reported score",
@@ -230,7 +230,7 @@
     "challenge": "Build a table in ten-point increments from all long to all short. Recommend a route if the short share ranges from 65% to 85%. Include one reason a segment-specific route might be costly.",
     "checks": [
       {
-        "question": "If 60% of requests are short, which candidate leads?",
+        "question": "A succeeds on 96% of short requests and 60% of long ones. B scores 90% and 78% respectively. If 60% of requests are short, which candidate leads and by how much?",
         "options": [
           "A by 6 points",
           "They tie",
@@ -240,7 +240,7 @@
         "explanation": "A reaches 81.6% and B reaches 85.2%. Multiply each segment result by its own share."
       },
       {
-        "question": "Which change would invalidate a forecast based only on new traffic weights?",
+        "question": "When reweighting short and long request success rates for a new traffic mix, what would invalidate the forecast?",
         "options": [
           "A different chart color",
           "Long prompts become harder within their segment",
@@ -258,7 +258,7 @@
     "challenge": "Draft a rollout note specifying the observation window, minimum volume, threshold, who can pause and the check for recovery. Include a separate immediate stop for a severe failure.",
     "checks": [
       {
-        "question": "With 20 canary errors in 1,000 requests, how does the strict rule apply?",
+        "question": "Halt rollout if errors exceed the 1% baseline by more than one percentage point after at least 1,000 requests. What happens at 20 errors in 1,000 requests?",
         "options": [
           "The threshold is met but not exceeded",
           "Pause because 20 is greater than 1",
@@ -286,7 +286,7 @@
     "challenge": "Draw a compatibility matrix for old and new producers and consumers. Choose a deployment order that works while both versions are live. State which test lets you remove compatibility code.",
     "checks": [
       {
-        "question": "Which fixture most directly checks the new contract?",
+        "question": "A course ID is changing from an integer to a string that can contain letters. Which fixture tests the change most directly?",
         "options": [
           "42",
           "course-a7",
@@ -296,7 +296,7 @@
         "explanation": "A valid nonnumeric identifier exposes the integer assumption that a numeric fixture can hide."
       },
       {
-        "question": "An old consumer cannot parse new identifiers. Which release goes first?",
+        "question": "An old consumer accepts only integers. A producer will emit alphanumeric IDs. Which release goes first?",
         "options": [
           "A consumer that accepts both forms",
           "A producer that emits only new identifiers",
@@ -314,7 +314,7 @@
     "challenge": "Compare a backup reviewer available on day nine with one extra developer who cuts service time in half. Sketch the finish time for each choice, then combine both and explain the interaction.",
     "checks": [
       {
-        "question": "With the original team and a reviewer ready on day nine, when does review finish?",
+        "question": "Two days of design precede parallel client (4 days) and service (6 days) work. Integration takes 2 days after both finish. A reviewer is ready on day nine. When does a one-day review finish?",
         "options": [
           "Day nine",
           "Day ten",
@@ -324,7 +324,7 @@
         "explanation": "Integration ends at day ten and the one-day review can begin immediately."
       },
       {
-        "question": "How much can client work slip before it delays the start of integration?",
+        "question": "Client and service work start together and need four and six days respectively. Integration needs both. How much can client work slip without delaying integration?",
         "options": [
           "One day",
           "Two days",
@@ -370,7 +370,7 @@
     "challenge": "Create a synthetic timeline for three learners. One never opens mail, one completes setup and one reaches a lesson. Report delivery, acceptance and lesson participation separately, with explicit denominators.",
     "checks": [
       {
-        "question": "Ten invitations were sent, eight arrived and six learners signed in. What share of invitees accepted?",
+        "question": "Acceptance means first sign-in. Ten invitations were sent, eight arrived and six learners signed in. What share of invitees accepted?",
         "options": [
           "80%",
           "60%",
@@ -398,7 +398,7 @@
     "challenge": "Recalculate if the incidents overlap by two minutes. Then model a migration with a one-minute interruption and four minutes of degraded latency. Explain which additional objective would capture the degradation.",
     "checks": [
       {
-        "question": "How much budget remains if the outages overlap by two minutes?",
+        "question": "A 30-day window requires 99.95% uptime. Outages of eight and nine minutes overlap by two minutes. How much downtime budget remains?",
         "options": [
           "6.6 minutes",
           "2.6 minutes",
@@ -426,7 +426,7 @@
     "challenge": "Plan a rehearsal that cuts four minutes from recovery without skipping data checks. Assign a timestamp to each milestone and name the evidence needed before reopening traffic.",
     "checks": [
       {
-        "question": "A newer snapshot moves the recoverable point to 13:57. What changes if traffic still resumes at 14:23?",
+        "question": "A service fails at 14:00 and resumes at 14:23. Recovery and data-loss limits are 20 and 15 minutes respectively. What changes if the restore point improves from 13:48 to 13:57?",
         "options": [
           "Both targets are now met",
           "Recovery time falls to three minutes",
