@@ -29,6 +29,7 @@ from services.course_service import CourseService
 from services.learning_path_service import LearningPathService
 from services.learning_review import capture_attempt, due_review, record_recall
 from services.module_service import ModuleService
+from services.weekly_check import has_current_attempt, withhold_review
 from storage.base import StorageBackend
 from utils.card_identity import identified_cards
 from utils.datetime_utils import ensure_datetime
@@ -261,6 +262,7 @@ class ProgressService:
         return ModuleProgress(
             **{
                 **progress,
+                "has_current_quiz_attempt": has_current_attempt(progress, module),
                 "flashcards_reviewed": len(
                     set(progress.get("reviewed_card_ids", [])) & current_ids
                 ),
@@ -759,8 +761,6 @@ class ProgressService:
                 )
             except NotFoundException:
                 continue
-            from services.weekly_check import withhold_review
-
             if course.get("ai_enabled") and withhold_review(record, module, now):
                 continue
             review = due_review(record, module, now)

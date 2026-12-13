@@ -210,6 +210,7 @@ export interface ModuleProgress extends Omit<ModuleProgressStatus, 'module_title
   practice_code: string | null;
   extra_quiz_questions: QuizQuestionData[];
   solution_seen?: boolean;
+  has_current_quiz_attempt?: boolean;
   quiz_history: {
     score: number;
     answers: Record<string, number>;

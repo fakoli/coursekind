@@ -701,7 +701,7 @@ function StudyModule() {
           )}
 
           {courseId && moduleId && courseData?.course.ai_enabled && !!module.quiz?.questions.length &&
-            (quizSubmitted || personal?.quiz_history?.some(attempt => attempt.items?.length)) && (
+            (quizSubmitted || personal?.has_current_quiz_attempt) && (
             <aside className="rounded-xl border border-indigo-200 bg-white p-5">
               <h2 className="font-semibold text-gray-900">Will it stick?</h2>
               <p className="mt-1 text-gray-700">Schedule a fresh problem for next week. You can practice now by explaining the idea to an AI student.</p>

@@ -120,7 +120,9 @@ async def test_teach_delay_blind_order_scoring_and_replay(setup):
     assert (await db.get("users", "u"))["token_balance"] == 7
     original = await ProgressService(db).get_module_progress("u", "m", "c")
     assert original.status == "completed" and original.quiz_attempts == 1
-    assert "transfer_key" not in original.model_dump()
+    assert original.has_current_quiz_attempt
+    assert "weekly_checks" not in original.model_dump()
+    assert "transfer_key" not in str(original.model_dump())
     assert not await svc.list_checks("other")
 
 
@@ -137,6 +139,8 @@ async def test_skip_teaching_stale_access_and_bad_provider(setup):
     assert (await svc.list_checks("u"))[0]["stage"] == "due"
     await db.update("modules", "m", {"quiz": {"questions": [{**Q, "correct_index": 0}]}})
     assert not await svc.list_checks("u")
+    updated = await ProgressService(db).get_module_progress("u", "m", "c")
+    assert not updated.has_current_quiz_attempt
     with pytest.raises(ConflictException):
         await act("start")
     with pytest.raises(NotFoundException):

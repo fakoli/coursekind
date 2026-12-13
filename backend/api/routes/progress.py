@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends, Query
 
 from config import get_settings
 from models.weekly_check import Step
-from services import progress_service as clock_source
 from services.weekly_check import WeeklyService
 from dependencies import CurrentUser, StorageDep
 from models.progress import (
@@ -29,7 +28,7 @@ def get_progress_service(storage: StorageDep) -> ProgressService:
 
 
 def weekly_service(storage: StorageDep) -> WeeklyService:
-    return WeeklyService(storage, get_settings(), lambda: clock_source.datetime.now(clock_source.timezone.utc))
+    return WeeklyService(storage, get_settings())
 
 
 @router.get("/weekly")

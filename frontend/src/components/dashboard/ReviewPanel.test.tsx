@@ -8,6 +8,10 @@ import { Dashboard } from '../../pages/Dashboard';
 import { Workspaces } from '../../pages/Workspaces';
 import type { DueReview, NextUpResponse } from '../../types';
 
+vi.mock('../../api/weekly', async (original) => ({
+  ...(await original<typeof import('../../api/weekly')>()),
+  listChecks: async () => [],
+}));
 vi.mock('../common/AuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'learner', name: 'Learner' } }),
 }));

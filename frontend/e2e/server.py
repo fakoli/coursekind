@@ -171,7 +171,10 @@ class ControlledDateTime(datetime):
     def now(cls, tz=None):
         return datetime.fromisoformat(state["now"]).astimezone(tz or timezone.utc)
 
+import services.weekly_check as weekly
+
 progress.datetime = ControlledDateTime
+weekly.datetime = ControlledDateTime
 
 from main import app
 

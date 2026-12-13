@@ -47,12 +47,20 @@ def _context(record, module):
     versions = [_version(q) for q in questions]
     # Personal extensions can grow without invalidating the course quiz.
     for attempt in record.get("quiz_history", []):
-        items = attempt.get("items", [])[: len(questions)]
-        if versions and [i["item_version"] for i in items] == versions:
+        items = (attempt.get("items") or [])[: len(questions)]
+        if versions and attempt.get("event_id") and [i.get("item_version") for i in items] == versions:
             index = next((i for i, item in enumerate(items) if not item["matched"]), 0)
             identity = _digest([record["id"], versions, attempt["event_id"]])
             return identity, questions[index], attempt
     raise ConflictException("Take the current lesson quiz before scheduling a check.")
+
+
+def has_current_attempt(record, module):
+    try:
+        _context(record, module)
+        return True
+    except ConflictException:
+        return False
 
 
 def _view(record, module, now, summary=False):
@@ -230,9 +238,12 @@ class WeeklyService:
                 "CourseKind weekly problem. Test exactly the source skill in a new domain "
                 "with fresh data, different from both supplied questions. Transfer must be "
                 "a self-contained open problem requiring application, without hints, solution "
-                "terms, options or references to prior material. For code ask for a solution "
-                "and specify inputs. Include edge cases including empty input in the key. "
-                "Recall asks for an explanation from memory. Keys give specific criteria and "
+                "terms, options or references to prior material. Change the situation, "
+                "not the difficulty. Both prompts must test ONLY the skill required by the "
+                "source question. No extra operations such as sorting or formatting, no "
+                "unrelated knowledge or API trivia. For code specify inputs. Include "
+                "relevant edge cases in the key. Recall asks for a short explanation of "
+                "the core principle from memory. Keys give specific criteria and "
                 "a model response. Keep each field under 100 words."
             )
             context = {**source, "already_practiced": question.get("review_prompt")}
