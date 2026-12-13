@@ -11,6 +11,7 @@ import {
   FlashcardsTab,
   QuizTab,
 } from '../components/module-editor';
+import { AgentDraft } from '../components/module-editor/AgentDraft';
 import { SandboxTab } from '../components/module-editor/SandboxTab';
 import { useCourse } from '../hooks/useCourses';
 import { useModule, useCreateModule, useUpdateModule } from '../hooks/useModules';
@@ -264,6 +265,15 @@ function ModuleEditorDraft() {
         placeholder="e.g., Introduction to Variables"
         required
       />
+
+      <AgentDraft title={form.title}
+        disabled={isSaving || serverChanged || generation.isPendingContent
+          || generation.isPendingFlashcards || generation.isPendingQuiz}
+        append={(section, card, question) => {
+          form.updateContent([form.contentMarkdown, section].filter(Boolean).join('\n\n'));
+          flashcards.appendAll([card]);
+          quiz.appendQuestions([question]);
+        }} />
 
       {/* Tabs */}
       <ModuleEditorTabs
