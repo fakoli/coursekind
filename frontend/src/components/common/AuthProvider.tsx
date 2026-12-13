@@ -13,6 +13,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider value={auth}>
+      {auth.suspended && (
+        <div role="alert" className="p-6 space-y-3">
+          <p>We couldn’t reach Anvil Connect. Your draft is still in this tab.</p>
+          <button className="px-3 py-2 underline" onClick={() => void auth.checkAuth()}>Retry session</button>
+        </div>
+      )}
+      <div hidden={auth.suspended}>
       {auth.registrationRecovery ? (
         <div role="alert" className="p-6 space-y-3">
           <p>Your account was created, but automatic sign-in failed. Please sign in to continue.</p>
@@ -25,6 +32,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           <button className="px-3 py-2 underline" onClick={() => { void auth.logout().catch(() => undefined); }}>Sign out</button>
         </div>
       ) : children}
+      </div>
     </AuthContext.Provider>
   );
 }

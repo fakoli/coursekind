@@ -174,7 +174,7 @@
           "32"
         ],
         "explanation": "Every completed request passes through the slower stage.",
-        "review": "What happens if only the 20 request stage doubles?",
+        "review": "Two stages handle 12 and 20 requests per second. What happens if only the faster stage doubles?",
         "review_answer": "The 12 request stage still bounds the pipeline.",
         "interview": "Explain which workload change could shift the bottleneck between stages."
       }
@@ -217,7 +217,7 @@
         "objective": "Calculate production-weighted success.",
         "predict": "Could the ranking reverse when the mix changes?",
         "example": "One model succeeds on all short prompts and half the long ones. With 80 short and 20 long prompts it succeeds on 90 of 100. A balanced benchmark would report 75%. Keep segment results visible.",
-        "exercise": "Print expected successes for a batch of 100 using the different segment rates.",
+        "exercise": "For a new model with 90% success on short prompts and 50% on long prompts, print expected successes for 60 short and 40 long prompts.",
         "setup": "const short = 60, long = 40;\n// Print your result here.",
         "solution": "const short = 60, long = 40;\nconsole.log(short * 0.9 + long * 0.5);",
         "output": "74",

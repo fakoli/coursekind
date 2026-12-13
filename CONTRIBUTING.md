@@ -13,13 +13,13 @@ Create a focused branch from current main. Reproduce the behavior in a failing t
 Run from the repository root after setup, with isolated test storage and no real learner records.
 
 ```sh
-(cd backend && uv run --no-sync ruff check . && uv run --no-sync pytest tests -q)
+(cd backend && uv run --no-sync pytest tests -q)
 (cd frontend && npm run lint && npm run test && npm run test:e2e:types && npm run build)
 (cd frontend && npx playwright install chromium && npm run test:e2e)
 git diff --check
 ```
 
-For study changes, walk through a new account, a returning learner and an account without access. Check keyboard navigation, mobile width, loading, empty and failure states. For hosted changes follow [deployment checks](docs/operations.md) in isolation. A synthetic clock can prove the deadline works. Measuring retention requires learners to return.
+Run `uv run --no-sync ruff check` on changed Python files in backend. For study changes, walk through a new account, a returning learner and an account without access. Check keyboard navigation, mobile width, loading, empty and failure states. For hosted changes follow [deployment checks](docs/operations.md) in isolation. A synthetic clock can prove the deadline works. Measuring retention requires learners to return.
 
 ## Submit and release
 

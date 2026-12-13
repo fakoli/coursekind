@@ -10,9 +10,12 @@ const signedOut: AuthState = { verificationError: null, user: null, isLoading: f
 export function useAuth(queryClient?: QueryClient) {
   const [registrationRecovery, setRegistrationRecovery] = useState(false);
   const [state, setState] = useState<AuthState>({ ...signedOut, isLoading: true });
+  const [suspended, setSuspended] = useState(false);
+  const verification = useRef(0);
   const identity = useRef<string | null>(null);
   const revision = useRef(0);
   const clearPrivateState = useCallback((token: string | null) => {
+    setSuspended(false);
     revision.current += 1;
     identity.current = token;
     // Cancellation detaches even query functions that ignore AbortSignal.
@@ -25,13 +28,20 @@ export function useAuth(queryClient?: QueryClient) {
   const checkAuth = useCallback(async () => {
     if (connected) {
       const current = revision.current;
+      const check = ++verification.current;
+      const currentCheck = () => current === revision.current && check === verification.current;
       try {
         const user = await authApi.me();
-        if (revision.current === current) {
+        if (currentCheck()) {
+          setSuspended(false);
           setState({ user, isLoading: false, isAuthenticated: true, verificationError: null });
         }
-      } catch {
-        if (revision.current === current) {
+      } catch (error) {
+        if (currentCheck()) {
+          if (!(error instanceof ApiError) || error.status >= 500) {
+            setSuspended(true);
+            return;
+          }
           clearPrivateState(null);
           setState({ ...signedOut, verificationError: 'Could not verify Anvil Connect. Reload this page to sign in again.' });
         }
@@ -70,11 +80,20 @@ export function useAuth(queryClient?: QueryClient) {
         clearPrivateState(null);
         setState({ ...signedOut, verificationError: 'Your Anvil Connect session changed. Reload to sign in again.' });
       };
+      const deadline = Number(document.querySelector<HTMLMetaElement>('meta[name="coursekind-expiry"]')?.content) * 1000;
+      let timer: ReturnType<typeof setTimeout>;
+      const schedule = () => {
+        const remaining = deadline - Date.now();
+        if (!Number.isFinite(remaining) || remaining <= 0) expired();
+        else timer = setTimeout(schedule, Math.min(remaining, 2147483647));
+      };
+      schedule();
       const resume = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
       window.addEventListener('connect-expired', expired);
       window.addEventListener('pageshow', resume);
       window.addEventListener('focus', checkAuth);
       return () => {
+        clearTimeout(timer);
         window.removeEventListener('connect-expired', expired);
         window.removeEventListener('pageshow', resume);
         window.removeEventListener('focus', checkAuth);
@@ -175,5 +194,5 @@ export function useAuth(queryClient?: QueryClient) {
     clearPrivateState(null);
     setRegistrationRecovery(false);
   };
-  return { ...state, login, register, logout, checkAuth, registrationRecovery, continueToSignIn };
+  return { ...state, suspended, login, register, logout, checkAuth, registrationRecovery, continueToSignIn };
 }

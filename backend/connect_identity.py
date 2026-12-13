@@ -34,7 +34,7 @@ class Gateway:
             db.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, expires INTEGER)")
             db.execute("CREATE INDEX IF NOT EXISTS expiry ON seen(expires)")
 
-    def verify(self, assertion: str, method: str, target: bytes) -> tuple[str, str]:
+    def verify(self, assertion: str, method: str, target: bytes) -> tuple[str, str, int]:
         try:
             if len(assertion) > 2048:
                 raise InvalidIdentity()
@@ -71,6 +71,10 @@ class Gateway:
                 db.execute("INSERT INTO seen VALUES (?,?)", (c["jti"], c["exp"]))
             principal = hashlib.sha256(c["sub"].encode()).hexdigest()
             binding = [principal, c["sid"], c["pg"], c["sg"], c["epoch"]]
-            return principal, hashlib.sha256(json.dumps(binding).encode()).hexdigest()
+            return (
+                principal,
+                hashlib.sha256(json.dumps(binding).encode()).hexdigest(),
+                c["session_exp"],
+            )
         except (ValueError, KeyError, TypeError, binascii.Error, sqlite3.IntegrityError) as exc:
             raise InvalidIdentity() from exc

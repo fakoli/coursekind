@@ -42,6 +42,8 @@ The local React development server proxies the API to a single Python process. L
 
 FastAPI dependencies resolve identity. Domain services enforce visibility and ownership. Course content can be shared while quiz history, teaching and answers stay learner-specific. The browser renders sanitized material. A lesson, upload or model response is untrusted input. Keep provider credentials server-side. External model requests may contain lesson content and learner text.
 
+Hosted JavaScript practice uses a fresh worker inside a sandboxed frame with an opaque origin and a policy denying network requests. The parent accepts bounded output on a private message channel. Hosted Python execution is disabled. Local mode can load Pyodide and its workers have network access. Only run trusted code locally.
+
 ## Persistence and failure
 
 Hosted operation uses one worker and local SQLite on a durable volume with uploads. A separate SQLite database records expiring assertion IDs across restarts. Starter insertion runs before serving and uses stable IDs in one transaction. Local development can also use JSON. Multiple replicas would require shared concurrency control, replay tracking, job coordination and file storage.

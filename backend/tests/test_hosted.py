@@ -33,6 +33,7 @@ async def test_hosted_boundary(hosted):
     page = await hosted.get("/courses", headers={signed_header: signed("/courses")})
     assert "no-store" in page.headers["cache-control"]
     binding = re.search('name="coursekind-session" content="([0-9a-f]{64})"', page.text)[1]
+    assert re.search('name="coursekind-expiry" content="[0-9]+"', page.text)
     headers = {"X-CourseKind-Session": binding}
     me = await hosted.get(path, headers={**headers, signed_header: signed(path, role="admin")})
     assert me.status_code == 200 and me.json()["role"] == "user"

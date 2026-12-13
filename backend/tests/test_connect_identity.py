@@ -48,8 +48,9 @@ def test_identity_and_replay(tmp_path):
     db = tmp_path / "requests.db"
     gateway = Gateway(HOST, KEY, db)
     token = signed("/a?q=1")
-    user, session = gateway.verify(token, "GET", b"/a?q=1")
-    assert gateway.verify(signed(), "GET", b"/") == (user, session)
+    user, session, expiry = gateway.verify(token, "GET", b"/a?q=1")
+    assert expiry > time.time()
+    assert gateway.verify(signed(), "GET", b"/")[:2] == (user, session)
     assert gateway.verify(signed(sid="2" * 32), "GET", b"/")[1] != session
     assert gateway.verify(signed(sub="other"), "GET", b"/")[0] != user
     with pytest.raises(InvalidIdentity):

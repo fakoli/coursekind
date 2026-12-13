@@ -1,6 +1,8 @@
 /** Each run uses a fresh, terminable worker. Workers keep code off the UI thread;
  * they are not a network/filesystem security boundary. Python loads Pyodide from CDN.
  */
+import { connected } from '../api/client';
+import { runHosted } from './hostedRunner';
 import type { SandboxLanguage } from '../types';
 
 export interface ExecutionResult {
@@ -78,6 +80,12 @@ self.postMessage({ ready: true });`;
 export async function executeCode(code: string, language: SandboxLanguage, signal?: AbortSignal): Promise<ExecutionResult> {
   if (!code.trim()) return { success: true, output: '(Empty code)', outputState: 'empty', executionTime: 0 };
   if (signal?.aborted) return { success: false, output: '', error: 'Execution cancelled', executionTime: 0 };
+  if (connected) {
+    if (language !== 'javascript') {
+      return { success: false, output: '', error: 'Python execution is available only in the local app.', executionTime: 0 };
+    }
+    return runHosted(javascriptWorkerSource, code, signal);
+  }
   const start = performance.now();
   return new Promise(resolve => {
     let worker: Worker | undefined;

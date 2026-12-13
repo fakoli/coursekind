@@ -15,11 +15,19 @@ export class ApiError extends Error {
   }
 }
 
+export function verifyHostedResponse(response: Response) {
+  if (connected && (response.status === 401 || response.redirected || response.type === 'opaqueredirect')) {
+    window.dispatchEvent(new Event('connect-expired'));
+    throw new ApiError('Connect session changed. Reload this tab.',401);
+  }
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = connected ? null : localStorage.getItem('token');
 
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
+    ...(connected && { redirect: 'manual' as const }),
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -32,10 +40,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new ApiError('Session changed. Please try again.', 401);
   }
 
-  if (connected && (response.status === 401 || response.redirected)) {
-    window.dispatchEvent(new Event('connect-expired'));
-    throw new ApiError('Connect session changed. Reload this tab.',401);
-  }
+  verifyHostedResponse(response);
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     if (response.status === 401 && token && token === localStorage.getItem('token')) {

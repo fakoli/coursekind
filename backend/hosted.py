@@ -83,7 +83,7 @@ def create_app(gateway: Gateway | None = None, directory: Path | None = None):
             assertions = request.headers.getlist("x-anvil-connect-identity")
             if len(assertions) != 1:
                 raise InvalidIdentity()
-            principal, binding = gateway.verify(assertions[0], request.method, target)
+            principal, binding, expiry = gateway.verify(assertions[0], request.method, target)
         except InvalidIdentity:
             return await Response(status_code=401)(scope, receive, protected)
 
@@ -101,6 +101,7 @@ def create_app(gateway: Gateway | None = None, directory: Path | None = None):
         if request.method not in ("GET", "HEAD"):
             return await Response(status_code=405)(scope, receive, protected)
         meta = f'<meta name="coursekind-session" content="{binding}">'
+        meta += f'<meta name="coursekind-expiry" content="{expiry}">'
         return await HTMLResponse(shell.replace("</head>", meta + "</head>"))(
             scope, receive, protected
         )

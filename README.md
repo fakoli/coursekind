@@ -8,12 +8,13 @@ CourseKind helps independent learners practice a skill they need at work and see
 
 ## Try it locally
 
-Use Python 3.12, uv and Node.js 22.12+ or 24. From a fresh checkout, start the API in one terminal. The example creates a local SQLite database. Keep the generated secret stable across restarts by saving it in a private environment file.
+Use Python 3.12, uv and Node.js 22.12+ or 24. From a fresh checkout, start the API in one terminal. The example creates a local SQLite database. Keep both generated keys stable across restarts by saving them once in a private environment file. The Fernet key encrypts external provider credentials. Reuse it to read those settings.
 
 ```sh
 cd backend
 uv sync --locked --python 3.12 --extra dev --no-install-project
 export JWT_SECRET="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export AI_CREDENTIALS_KEY="$(uv run --no-sync python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 export STORAGE_BACKEND=sqlite STORAGE_PATH="$PWD/coursekind.db"
 uv run --no-sync python -m starter
 uv run --no-sync uvicorn main:app --host 127.0.0.1 --port 8010
