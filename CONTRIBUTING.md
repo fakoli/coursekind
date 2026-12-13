@@ -28,3 +28,9 @@ Link the journey, summarize the user-visible change, list commands and outcomes,
 Maintainers review the current commit, resolve findings, confirm required checks and merge against the reviewed revision. Before deploying, identify the previous image and backup, then verify login, learner isolation and stored progress after rollout. Record the deployed revision and any recovery steps.
 
 Contributions are under the [project license](LICENSE).
+
+## Starter content and public site
+
+Use stable course and lesson slugs. Pair each starter lesson with a case in `backend/starter_cases.json`. Give the learner enough information to reason through a decision, vary one assumption and explain each choice. Keep graded quiz snapshots and reviewed card identities stable. Test the upgrade with edited lessons and existing weekly checks. Run the [public catalog checks](site/README.md) and try a prediction on narrow and wide screens.
+
+Provider changes need fixtures for separate learners, explicit choices, plan failure and accounting. Use synthetic credentials and fake transports in CI. Keep browser sessions, real prompts, provider diagnostics and deployment files out of the repository.
