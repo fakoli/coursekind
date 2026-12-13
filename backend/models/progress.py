@@ -41,6 +41,7 @@ class ModuleProgress(BaseModel):
     reviewed_card_ids: list[str] = Field(default_factory=list)
     practice_code: str | None = None
     extra_quiz_questions: list[QuizQuestionData] = Field(default_factory=list)
+    has_current_quiz_attempt: bool = False
     quiz_history: list[dict] = Field(default_factory=list)
     practice_history: list[dict] = Field(default_factory=list)
     recall_history: list[dict] = Field(default_factory=list)

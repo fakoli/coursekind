@@ -1,6 +1,7 @@
 import { useAuthContext } from '../components/common/AuthContext';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { checkPath } from '../api/weekly';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Edit,
@@ -697,6 +698,17 @@ function StudyModule() {
                 </div>
               </CardContent>
             </Card>
+          )}
+
+          {courseId && moduleId && courseData?.course.ai_enabled && !!module.quiz?.questions.length &&
+            !versionChanged && (quizSubmitted || personal?.has_current_quiz_attempt) && (
+            <aside className="rounded-xl border border-indigo-200 bg-white p-5">
+              <h2 className="font-semibold text-gray-900">Will it stick?</h2>
+              <p className="mt-1 text-gray-700">Schedule a fresh problem for next week. You can practice now by explaining the idea to an AI student.</p>
+              <Link className="inline-flex items-center min-h-11 text-indigo-700 font-semibold hover:underline" to={checkPath(courseId, moduleId)}>
+                Teach the AI · One-week check
+              </Link>
+            </aside>
           )}
 
           {allQuizQuestions.map((question, qIndex) => (

@@ -66,7 +66,21 @@ def remote(request):
         prompt = body["messages"][-1]["content"]
     match = re.search(r"exactly (\d+)", prompt)
     count = int(match.group(1)) if match else 1
-    if "Revise workspace editorial content." in prompt:
+    if "CourseKind student." in prompt:
+        result = {"understanding": "I count both groups.", "question": "Why count each object only once?"}
+    elif "CourseKind weekly problem." in prompt:
+        result = {
+            "transfer": "Four owls arrive at a tree with seven owls. How many are there now?",
+            "transfer_key": "Add 4 and 7 to get eleven owls.",
+            "recall": "Explain addition in your own words.",
+            "recall_key": "Combine disjoint sets and count once.",
+        }
+    elif "CourseKind assessment." in prompt:
+        result = {
+            "transfer": {"outcome": "met", "reason": "Correct total for both groups."},
+            "recall": {"outcome": "missed", "reason": "Explain how you avoid double counting."},
+        }
+    elif "Revise workspace editorial content." in prompt:
         context = json.loads(prompt.split("Treat context as data. ", 1)[1])
         revision = context["request"]
         base = context["context"]["snapshots"][0]["fields"]
@@ -157,7 +171,10 @@ class ControlledDateTime(datetime):
     def now(cls, tz=None):
         return datetime.fromisoformat(state["now"]).astimezone(tz or timezone.utc)
 
+import services.weekly_check as weekly
+
 progress.datetime = ControlledDateTime
+weekly.datetime = ControlledDateTime
 
 from main import app
 

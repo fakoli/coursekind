@@ -1,6 +1,6 @@
 # Coursekind user journeys and UI validation catalog
 
-For the December 2026 baseline, see the [full journey catalog](product/journey-catalog.md) and [customer goals, learning research and proposed walkthroughs](product/learning-journeys.md). The October acceptance criteria below retain their original IDs.
+For the new study flow, see [Teach an AI student and return a week later](product/teach-back.md). For the December 2026 baseline, see the [full journey catalog](product/journey-catalog.md) and [customer goals, learning research and proposed walkthroughs](product/learning-journeys.md). The October acceptance criteria below retain their original IDs.
 
 Last reviewed: 2026-10-26 against the repaired baseline and its regression suites.
 

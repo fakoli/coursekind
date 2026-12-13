@@ -6,6 +6,7 @@ import { ActionCard } from '../components/dashboard/ActionCard';
 import { StatsGrid } from '../components/dashboard/StatsGrid';
 import { RecentActivityFeed } from '../components/dashboard/RecentActivityFeed';
 import { Button } from '../components/common/Button';
+import { WeeklyPanel } from '../components/dashboard/WeeklyPanel';
 import { ReviewPanel } from '../components/dashboard/ReviewPanel';
 import { NextUpPanel } from '../components/dashboard/NextUpPanel';
 import {
@@ -76,6 +77,7 @@ export function Dashboard() {
         </div>
       </div>
 
+      <WeeklyPanel />
       {current && <NextUpPanel items={current.items ?? []} />}
       {isError && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-gray-700">
