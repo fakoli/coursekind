@@ -37,12 +37,12 @@ Replace both examples with the intended new username and address. The preview ch
 sudo /usr/bin/python3 -I /opt/coursekind/invite_learner.py learner01 --email learner@example.org --confirm
 ```
 
-Give the learner the CourseKind address separately. The setup message directs them to the identity provider. The app creates their private profile at the first authenticated API request.
+Give the learner the CourseKind address separately. The setup message directs them to the identity provider. The app creates their private profile at the first authenticated API request. Settings shows a generated learner alias. Sign-in and account recovery use the address held by Connect.
 
 ## Verify delivery and recover
 
 A successful command confirms the manager requested mail and applied the grant. Verify delivery in the intended mailbox. For a release test, use an isolated test address. Check the setup message, password change confirmation, second-factor verification and the exact member grant separately. Verify a signed-in learner can open a lesson. Confirm the signed-out API refuses access. Revoke test access afterwards.
 
-Treat a timeout, malformed reply or failure after confirmation as an uncertain write. Check the account, sender delivery records and active grants before any retry. A setup email can arrive before access provisioning finishes. Never re-create an existing account or reset a working password to repair grants. Have the Connect administrator reconcile the intended access while preserving existing grants. The manager's access replacement command can revoke other access.
+If a preview reports an unexpected account or mail change, stop and inspect both before confirming. Treat a timeout, malformed reply or failure after confirmation as an uncertain write. Check the account, sender delivery records and active grants before any retry. A setup email can arrive before access provisioning finishes. Never re-create an existing account or reset a working password to repair grants. Have the Connect administrator reconcile the intended access while preserving existing grants. The manager's access replacement command can revoke other access.
 
 See [identity contracts](contracts.md), [hosting and recovery](operations.md) and [private reporting](../SECURITY.md).
