@@ -267,6 +267,8 @@ class AIGenerationService:
             size = min(5, count - offset)
             quiz = await self._structured(
                 f"Create exactly {size} distinct multiple-choice questions. "
+                "Use plain text, no Markdown fences. Keep code snippets short, preserve "
+                "line breaks and keep each question with its answers under 150 words. "
                 "Explain the misconception behind a tempting wrong answer. For each item "
                 "write a short follow-up using a different example of the same skill. "
                 "It must make sense without the lesson or choices. Give a concise model answer. "

@@ -92,3 +92,13 @@ async def test_generated_quiz_requests_a_distinct_follow_up_and_preserves_it():
     assert "different example" in prompt
     assert "review_prompt" in schema and "review_answer" in schema
     assert quiz.questions[0].review_answer == "filter"
+
+
+def test_blank_follow_up_uses_the_original_prompt_and_answer():
+    blank = {**Q, "review_prompt": "  ", "review_answer": "\t"}
+    module = {**MODULE, "quiz": {"questions": [blank]}}
+    progress = {}
+    capture_attempt(progress, module, [blank], {"0": 0}, NOW)
+    review = due_review(progress, module, NOW + DAY)
+    assert not review["alternate"]
+    assert (review["prompt"], review["answer"]) == (Q["question"], "filter")

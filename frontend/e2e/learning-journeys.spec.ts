@@ -96,6 +96,7 @@ test('STUDY-07 — try, correct, finish and recall a fresh example after a delay
   await expect(page.getByText('Score: 50%', { exact: true })).toBeVisible();
   await expect(page.getByText(/Filtering can remove entries/)).toBeVisible();
   await expect(page.getByText(/Review tomorrow/)).toBeVisible();
+  await page.getByText(/Filtering can remove entries/).scrollIntoViewIfNeeded();
   await capture(page, info, 'quiz-feedback');
   await button('Retry Quiz').click();
   await button('filter').first().click();
@@ -112,6 +113,7 @@ test('STUDY-07 — try, correct, finish and recall a fresh example after a delay
   await editor.fill(starter + '\nconsole.log(orders.map(o => o.id).join(","));');
   await button('Run Code').click();
   await expect(page.getByText(/output doesn’t match/)).toBeVisible();
+  await page.getByText(/output doesn’t match/).scrollIntoViewIfNeeded();
   await capture(page, info, 'wrong-output');
   await editor.fill(starter + '\nconsole.log(orders.filter(o => o.paid).map(o => o.id).join(","));');
   await button('Run Code').click();
@@ -164,6 +166,8 @@ test('STUDY-07 — try, correct, finish and recall a fresh example after a delay
 });
 
 test('STUDY-08 — changed and revoked shared questions leave the review queue', async ({
+  browser,
+  baseURL,
   page,
   world,
   request,
@@ -206,12 +210,29 @@ test('STUDY-08 — changed and revoked shared questions leave the review queue',
   await saveModule(page);
   await login(page, world.learner);
   await expect(page.getByText('Two plus three?')).toBeVisible();
-  await login(page, world.author);
-  await page.goto(url);
-  await openSharing(page);
-  await page.getByRole('button', { name: 'Revoke access for ' + world.learner.email }).click();
-  await expect(page.getByRole('button', { name: 'Revoke access for ' + world.learner.email })).toHaveCount(0);
-  await login(page, world.learner);
+  await page.goto(lesson);
+  await page.getByText('Attempt history').click();
+  await expect(page.getByText('Two plus three?')).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(url);
+  const author = await browser.newPage({ baseURL });
+  try {
+    await login(author, world.author);
+    await author.goto(url);
+    await openSharing(author);
+    const revoke = author.getByRole('button', { name: 'Revoke access for ' + world.learner.email });
+    await revoke.click();
+    await expect(revoke).toHaveCount(0);
+  } finally {
+    await author.close();
+  }
+  // Return through SPA history with the original learner's query cache still warm.
+  await page.goBack();
+  await expect(page).toHaveURL(lesson);
+  await expect(page.getByText(/not found/i).first()).toBeVisible();
+  await expect(page.getByText('Attempt history')).toHaveCount(0);
+  await expect(page.getByText('Two plus three?')).toHaveCount(0);
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Continue Learning' })).toBeVisible();
   await expect(page.getByText('Two plus three?')).toHaveCount(0);
   await page.goto(lesson);

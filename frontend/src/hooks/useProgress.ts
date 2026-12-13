@@ -44,6 +44,7 @@ export function useModuleProgress(courseId: string, moduleId: string) {
   return useQuery({
     queryKey: ['progress', 'modules', courseId, moduleId],
     queryFn: () => progressApi.getModuleProgress(courseId, moduleId),
+    refetchOnMount: 'always',
     enabled: !!courseId && !!moduleId,
   });
 }

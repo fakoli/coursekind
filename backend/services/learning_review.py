@@ -91,7 +91,9 @@ def due_review(progress, module, now, review_id=None):
         question = current.get(version)
         if not question or datetime.fromisoformat(slot["due_at"]) > now:
             continue
-        alternate = bool(question.get("review_prompt") and question.get("review_answer"))
+        alternate = all(
+            (question.get(field) or "").strip() for field in ("review_prompt", "review_answer")
+        )
         return {
             **slot,
             "item_version": version,

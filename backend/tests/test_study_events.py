@@ -459,3 +459,12 @@ def test_author_cannot_set_just_one_part_of_follow_up():
         QuizQuestionData(
             question="Test?", options=["a", "b"], correct_index=0, review_prompt="Another one?"
         )
+
+
+@pytest.mark.asyncio
+async def test_delayed_unaided_run_keeps_its_original_reveal_state(study):
+    _, service, _ = study
+    await act(service, "save_state", solution_seen=True)
+    result = await act(service, "practice", practice_result={"success": True, "solution_seen": False})
+    assert result.solution_seen
+    assert result.practice_history[-1]["result"]["solution_seen"] is False

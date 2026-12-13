@@ -234,7 +234,7 @@ export function CodeSandbox({
 }
 
 export function OutputFeedback({ result, expected }: { result: ExecutionResult; expected?: string | null }) {
-  const matches = outputMatches(result, expected);
+  const matches = 'output_matches' in result ? result.output_matches : outputMatches(result, expected);
   if (matches === false) {
     return (
       <div role="status" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">

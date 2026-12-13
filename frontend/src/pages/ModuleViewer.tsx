@@ -61,7 +61,9 @@ function StudyModule() {
   const [currentFlashcardIndex, setCurrentFlashcardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [guess, setGuess] = useState({ card: '', text: '' });
-  const [quizChanged, setQuizChanged] = useState(false);
+  const [quizConflict, setQuizConflict] = useState(false);
+  const [attemptQuestions, setAttemptQuestions] = useState<QuizQuestionData[] | null>(null);
+  const [solutionRevealed, setSolutionRevealed] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizSubmissionPending, setQuizSubmissionPending] = useState(false);
@@ -83,16 +85,22 @@ function StudyModule() {
   const takeStudyTime = useActiveStudyTime();
 
   const { data: courseData } = useCourse(courseId || '');
-  const { data: module, isLoading, error } = useModule(courseId || '', moduleId || '');
+  const { data: module, isLoading, error, refetch: refreshModule, isFetchedAfterMount: moduleChecked } = useModule(courseId || '', moduleId || '');
   const { data: modules } = useModules(courseId || '');
   const updateProgress = useUpdateModuleProgress();
-  const { data: personal, isLoading: personalLoading, error: personalError } = useModuleProgress(courseId || '', moduleId || '');
+  const {
+    data: saved, isLoading: personalLoading, error: personalError,
+    isFetchedAfterMount: progressChecked, refetch: refreshProgress,
+  } = useModuleProgress(courseId || '', moduleId || '');
+  // A shared course can be revoked while this page is unmounted.
+  const personal = progressChecked && !personalError ? saved : undefined;
   const extraQuizQuestions = useMemo(() => localExtraQuestions ?? personal?.extra_quiz_questions ?? [], [localExtraQuestions, personal?.extra_quiz_questions]);
   const { mutateAsync: mutateProgress } = updateProgress;
   const saveAction = useCallback(async (key: string, data: UpdateModuleProgressRequest) => {
     let request = eventRequests.current.get(key);
     if (!request) {
-      request = { ...data, event_id: crypto.randomUUID(), time_spent_seconds: takeStudyTime() };
+      request = { ...data, event_id: crypto.randomUUID() };
+      if (data.action !== 'save_state') request.time_spent_seconds = takeStudyTime();
       eventRequests.current.set(key, request);
     }
     unsavedStudyActions.current.set(key, request);
@@ -102,7 +110,16 @@ function StudyModule() {
       setFailedStudyActions(previous => { const next = new Map(previous); next.delete(key); return next; });
       return result;
     } catch (error) {
-      setFailedStudyActions(previous => new Map(previous).set(key, request));
+      if (request.action === 'submit_quiz' && error instanceof ApiError && error.status === 409) {
+        // The server rejected this exact version. Retrying cannot commit it.
+        eventRequests.current.delete(key);
+        unsavedStudyActions.current.delete(key);
+        setFailedStudyActions(previous => { const next = new Map(previous); next.delete(key); return next; });
+        quizEncounterKey.current = null;
+        setQuizConflict(true);
+      } else {
+        setFailedStudyActions(previous => new Map(previous).set(key, request));
+      }
       throw error;
     }
   }, [courseId, moduleId, mutateProgress, takeStudyTime]);
@@ -112,11 +129,15 @@ function StudyModule() {
     } catch { showError('Could not save your example run. Please try again.'); }
   }, [saveAction, showError]);
   const savePersonal = async (data: UpdateModuleProgressRequest) => {
-    personalDraft.current = { ...personalDraft.current, ...data, action: 'save_state' };
+    const draft: UpdateModuleProgressRequest = { ...personalDraft.current, ...data, action: 'save_state' };
+    personalDraft.current = draft;
     try {
-      await updateProgress.mutateAsync({ courseId: courseId!, moduleId: moduleId!, data: { ...personalDraft.current } });
-      setPersonalSaveError(false);
-    } catch { setPersonalSaveError(true); }
+      await updateProgress.mutateAsync({ courseId: courseId!, moduleId: moduleId!, data: { ...draft } });
+      if (personalDraft.current === draft) {
+        personalDraft.current = { action: 'save_state' };
+        setPersonalSaveError(false);
+      }
+    } catch { if (personalDraft.current === draft) setPersonalSaveError(true); }
   };
   const retryFailedStudySave = async () => {
     const failed = failedStudyAction;
@@ -134,7 +155,7 @@ function StudyModule() {
         setQuizSubmitted(true);
       }
     } catch {
-      // The existing failed action and its idempotency key remain available.
+      // saveAction keeps transient failures available and retires version conflicts.
     } finally {
       if (isQuiz) setQuizSubmissionPending(false);
     }
@@ -163,10 +184,36 @@ function StudyModule() {
   const pendingFlashcardReviews = useRef(new Map<string, Promise<void>>());
 
   // Combine module quiz questions with extra generated questions
-  const allQuizQuestions = useMemo(() => {
+  const currentQuestions = useMemo(() => {
     const moduleQuestions = module?.quiz?.questions || [];
     return [...moduleQuestions, ...extraQuizQuestions];
   }, [module?.quiz?.questions, extraQuizQuestions]);
+
+  // React Query replaces data on refetch. Keep both the draft and feedback
+  // bound to the exact question/option order the learner answered.
+  const allQuizQuestions = attemptQuestions ?? currentQuestions;
+  const versionChanged = attemptQuestions !== null &&
+    JSON.stringify(attemptQuestions) !== JSON.stringify(currentQuestions);
+  const quizChanged = quizConflict || (!quizSubmitted && !quizSubmissionPending && versionChanged);
+
+  const resetQuiz = () => {
+    quizEncounterKey.current = null;
+    setAttemptQuestions(null);
+    setQuizAnswers({});
+    setSubmittedQuizAnswers(null);
+    setQuizSubmitted(false);
+    setQuizConflict(false);
+  };
+
+  const reloadQuiz = async () => {
+    const [lesson, progress] = await Promise.all([refreshModule(), refreshProgress()]);
+    if (lesson.isError || progress.isError) {
+      showError('Could not refresh your quiz. Please try again.');
+      return;
+    }
+    setExtraQuizQuestions(null);
+    resetQuiz();
+  };
 
   const availableTabs: ViewTab[] = [
     ...(module?.content_markdown.trim() ? ['content' as const] : []),
@@ -272,7 +319,7 @@ function StudyModule() {
     flashcardReviewEncounter.current = null;
   }, [flashcardFilter]);
 
-  if (isLoading) {
+  if (isLoading || (!moduleChecked && !error)) {
     return (
       <div className="space-y-6 page-enter">
         <div className="animate-pulse">
@@ -319,7 +366,8 @@ function StudyModule() {
   };
 
   const handleQuizAnswer = (questionIndex: number, answerIndex: number) => {
-    if (!quizSubmitted && !quizSubmissionPending) {
+    if (!quizSubmitted && !quizSubmissionPending && !quizChanged) {
+      setAttemptQuestions(allQuizQuestions);
       if (quizAnswers[questionIndex] !== answerIndex) quizEncounterKey.current = null;
       // Editing the draft never deletes or changes a submitted encounter.
       setQuizAnswers({ ...quizAnswers, [questionIndex]: answerIndex });
@@ -327,7 +375,7 @@ function StudyModule() {
   };
 
   const handleQuizSubmit = async () => {
-    if (!courseId || !moduleId || quizSubmissionPending || isCompleting
+    if (!courseId || !moduleId || quizSubmissionPending || quizChanged || isCompleting
       || [...unsavedStudyActions.current.values()].some(action => action.action === 'submit_quiz')) return;
     const snapshot = { ...quizAnswers };
     const score = Math.round(allQuizQuestions.filter((q, i) => snapshot[i] === q.correct_index).length / allQuizQuestions.length * 100);
@@ -341,8 +389,9 @@ function StudyModule() {
       setSubmittedQuizAnswers(snapshot);
       setQuizSubmitted(true);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) setQuizChanged(true);
-      else showError('Could not save your quiz. Please try again.');
+      if (!(error instanceof ApiError && error.status === 409)) {
+        showError('Could not save your quiz. Please try again.');
+      }
     }
     finally { setQuizSubmissionPending(false); }
   };
@@ -364,9 +413,7 @@ function StudyModule() {
       const combined = [...extraQuizQuestions, ...newQuestions];
       setExtraQuizQuestions(combined);
       await savePersonal({ action: 'save_state', extra_quiz_questions: combined });
-      quizEncounterKey.current = null;
-      setQuizSubmitted(false);
-      // Keep existing answers
+      resetQuiz();
     }
   };
 
@@ -421,8 +468,8 @@ function StudyModule() {
         )}
       </div>
 
-      {quizChanged && <p role="alert">This quiz changed. <Button onClick={() => window.location.reload()}>Reload the current quiz</Button></p>}
-      {failedStudyAction && !quizChanged && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
+      {quizChanged && <p role="alert">This quiz changed. <Button disabled={hasFailedQuiz || quizSubmissionPending} onClick={reloadQuiz}>Reload the current quiz</Button></p>}
+      {failedStudyAction && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
       {personalSaveError && <div role="alert">Could not save your personal changes. <Button onClick={() => savePersonal(personalDraft.current)}>Retry save</Button></div>}
       {personalError && <p role="alert">Could not load saved study state. Reload before editing your personal practice.</p>}
       {personal?.quiz_attempts ? <p>Saved quiz attempts: {personal.quiz_attempts} · Latest score: {personal.quiz_score}%</p> : null}
@@ -437,7 +484,7 @@ function StudyModule() {
                   ? `Version ${attempt.version.slice(0, 8)} · ${attempt.version_attempt === 1 ? 'First attempt' : 'Retry ' + ((attempt.version_attempt ?? 1) - 1)}`
                   : 'Version unavailable'}</p>
                 {attempt.items?.map((item, index) => (
-                  <div key={index} className="border-l-2 border-indigo-200 mt-2 pl-3">
+                  <div key={index} className="border-l-2 border-indigo-200 mt-2 pl-3 whitespace-pre-wrap">
                     <p>{item.question}</p>
                     <p>Your answer · {item.chosen}</p>
                     <p>{item.matched ? 'Correct' : `Correct answer · ${item.correct}`}</p>
@@ -620,12 +667,7 @@ function StudyModule() {
                   <div className="flex flex-wrap justify-center gap-3 mt-4">
                     <Button
                       variant="secondary"
-                      onClick={() => {
-                        quizEncounterKey.current = null;
-                        setQuizAnswers({});
-                        setSubmittedQuizAnswers(null);
-                        setQuizSubmitted(false);
-                      }}
+                      onClick={resetQuiz}
                     >
                       Retry Quiz
                     </Button>
@@ -648,7 +690,7 @@ function StudyModule() {
           {allQuizQuestions.map((question, qIndex) => (
             <Card key={qIndex}>
               <CardContent>
-                <p className="font-medium mb-4">
+                <p className="font-medium mb-4 whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {qIndex + 1}. {question.question}
                 </p>
                 <div className="space-y-2">
@@ -675,8 +717,8 @@ function StudyModule() {
                         key={oIndex}
                         aria-pressed={quizAnswers[qIndex] === oIndex}
                         onClick={() => handleQuizAnswer(qIndex, oIndex)}
-                        className={`w-full text-left p-3 rounded-lg border transition-colors ${optionClass}`}
-                        disabled={quizSubmitted || quizSubmissionPending}
+                        className={`w-full text-left p-3 rounded-lg border transition-colors whitespace-pre-wrap [overflow-wrap:anywhere] ${optionClass}`}
+                        disabled={quizSubmitted || quizSubmissionPending || quizChanged}
                       >
                         {option}
                       </button>
@@ -689,7 +731,7 @@ function StudyModule() {
                   </p>
                 )}
                 {quizSubmitted && question.explanation && (
-                  <p className="mt-4 text-sm text-gray-600 bg-gray-50 p-3 rounded">
+                  <p className="mt-4 text-sm text-gray-600 bg-gray-50 p-3 rounded whitespace-pre-wrap [overflow-wrap:anywhere]">
                     <strong>Explanation:</strong> {question.explanation}
                   </p>
                 )}
@@ -701,7 +743,7 @@ function StudyModule() {
           {!quizSubmitted && (
             <Button
               onClick={handleQuizSubmit}
-              disabled={quizSubmissionPending || isCompleting || hasFailedQuiz || Object.keys(quizAnswers).length !== allQuizQuestions.length}
+              disabled={quizSubmissionPending || quizChanged || isCompleting || hasFailedQuiz || Object.keys(quizAnswers).length !== allQuizQuestions.length}
               isLoading={quizSubmissionPending}
             >
               Submit Quiz
@@ -714,12 +756,16 @@ function StudyModule() {
       {activeTab === 'practice' && module.sandbox && (
         <Card>
           <CardContent>
-            {personalLoading ? <p>Loading saved practice…</p> : personalError ? null : <CodeSandbox
+            {personalLoading || (!progressChecked && !personalError) ? <p>Loading saved practice…</p> : personalError ? null : <CodeSandbox
               key={`${courseId}:${moduleId}`}
               sandbox={module.sandbox}
               savedCode={localPracticeCode ?? personal?.practice_code ?? undefined}
-              solutionSeen={personal?.solution_seen || personalDraft.current.solution_seen}
-              onSolutionRevealed={() => void savePersonal({ action: 'save_state', solution_seen: true })}
+              solutionSeen={personal?.solution_seen || solutionRevealed}
+              onSolutionRevealed={() => {
+                setSolutionRevealed(true);
+                void saveAction('solution', { action: 'save_state', solution_seen: true })
+                  .catch(() => showError('Could not save your solution view. Use Retry study save.'));
+              }}
               onCodeChange={code => {
                 setLocalPracticeCode(code);
                 void savePersonal({ action: 'save_state', practice_code: code });

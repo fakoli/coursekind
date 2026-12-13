@@ -161,9 +161,12 @@ class ProgressService:
                 )
             elif data.action == "practice":
                 result = dict(data.practice_result or {})
-                if progress.get("solution_seen") or result.get("solution_seen"):
+                # A delayed retry may arrive after a later reveal. Preserve the
+                # run-start observation and infer it only for legacy clients.
+                if result.get("solution_seen"):
                     progress["solution_seen"] = True
-                    result["solution_seen"] = True
+                elif progress.get("solution_seen"):
+                    result.setdefault("solution_seen", True)
                 details = {"result": result}
                 progress.setdefault("practice_history", []).append(
                     {
