@@ -111,6 +111,24 @@ export function QuizQuestionItem({
             placeholder="Explain why this answer is correct..."
             rows={2}
           />
+          <details className="rounded-xl bg-indigo-50 p-4">
+            <summary className="cursor-pointer font-medium text-indigo-900">Follow-up practice (optional)</summary>
+            <p className="mt-2 text-sm text-gray-700">After a miss, the learner can try a new example the next day. Leave both fields blank to reuse the original question without choices.</p>
+            <div className="mt-3 space-y-3">
+              <Textarea label="Skill to practice" rows={1} maxLength={200}
+                placeholder="Choose between filtering and mapping"
+                value={question.objective ?? ''}
+                onChange={e => onUpdateQuestion('objective', e.target.value || undefined)} />
+              <Textarea label="Follow-up question" rows={2} maxLength={2000}
+                value={question.review_prompt ?? ''} required={!!question.review_answer?.trim()}
+                onChange={e => onUpdateQuestion('review_prompt', e.target.value || undefined)} />
+              <Textarea label="Answer to compare with" rows={2} maxLength={2000}
+                value={question.review_answer ?? ''} required={!!question.review_prompt?.trim()}
+                onChange={e => onUpdateQuestion('review_answer', e.target.value || undefined)} />
+              {!!question.review_prompt?.trim() !== !!question.review_answer?.trim() &&
+                <p role="alert" className="text-sm text-red-700">Enter both the follow-up question and its answer.</p>}
+            </div>
+          </details>
         </div>
       </CardContent>
     </Card>
