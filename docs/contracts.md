@@ -36,3 +36,9 @@ Text is trimmed and must contain 1 to 4,000 characters when required. Omit field
 Handle 401 by verifying the session, 403 as denied, 404 as unavailable, 409 by refreshing stale state and 422 by correcting input. An upstream failure can leave the last saved step visible. Do not advance the interface on an unsuccessful write.
 
 Use actual elapsed time and count started checks against due checks. Keep application and recall separate, report help and ungraded responses, and retain the first responses after correction. The [measurement plan](product/teach-back.md) defines denominators and limits on inference.
+
+## Hosted signup and delivery
+
+An [invitation](signup.md) provisions a new identity with the member role and only the CourseKind browser resource. The operator command reads the current deployment and supplies Connect a private, short-lived configuration snapshot without the optional memory integration. This keeps bank provisioning and additional key issuance out of signup. The live manifest stays unchanged. The snapshot is removed on normal exit. After an abrupt host or process failure, inspect restricted leftover snapshots before cleanup.
+
+The manager owns password setup and mail delivery. The app never receives the setup token, password or second-factor secret. A successful invitation requires both a confirmed email request and an applied grant. Mailbox delivery, password creation, second-factor enrollment and successful sign-in are distinct outcomes. A failed confirmation may leave an account or email behind. Operators reconcile state before retrying.

@@ -30,3 +30,7 @@ Route the hostname through a TLS-verified tunnel to the Connect gateway. Preserv
 Stop writes with `docker compose -p coursekind stop`. Snapshot the entire volume, including SQLite sidecars and uploads, and record the image revision and configuration version separately. Restrict and encrypt backups. Test restores on a private isolated host. Keep the same project name and volume on upgrade. Repeat the install and checks at the new revision. Existing lessons are preserved by stable ID. Plan an explicit migration for edits to installed content.
 
 If verification fails, withdraw the affected route, stop the service and restore a compatible snapshot and matching secrets if needed. Account for writes since the snapshot before restoring. Set COURSEKIND_REVISION to the retained image tag and run `docker compose -p coursekind up --no-build --wait`. Recheck access and learner data before reopening. Never remove volumes during a routine rollback. For key exposure, revoke access, rotate both sides of the signing key and invalidate sessions before re-enabling the route.
+
+## Invite learners
+
+Follow [hosted signup](signup.md) on the identity host. Check the configured SMTP sender, verify a test message in the recipient inbox and check the CourseKind member grant before onboarding a group. Keep the operator tool outside the container and update it from the reviewed release. Local registration does not create a Connect identity.
