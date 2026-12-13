@@ -1,3 +1,8 @@
+// Present only in the signed, no-store HTML served by the hosted entry point.
+export const connected = document.querySelector<HTMLMetaElement>('meta[name="coursekind-session"]')?.content;
+export const sessionHeaders = (): Record<string,string> =>
+  connected ? { 'X-CourseKind-Session': connected } : {};
+
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 export class ApiError extends Error {
@@ -19,6 +24,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
       ...options?.headers,
+      ...sessionHeaders(),
     },
   });
 
@@ -26,6 +32,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new ApiError('Session changed. Please try again.', 401);
   }
 
+  if (connected && (response.status === 401 || response.redirected)) {
+    window.dispatchEvent(new Event('connect-expired'));
+    throw new ApiError('Connect session changed. Reload this tab.',401);
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     if (response.status === 401 && token && token === localStorage.getItem('token')) {

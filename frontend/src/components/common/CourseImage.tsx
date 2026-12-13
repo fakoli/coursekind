@@ -1,3 +1,4 @@
+import { connected, sessionHeaders } from '../../api/client';
 import { useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { useAuthContext } from './AuthContext';
 
@@ -40,8 +41,8 @@ export function CourseImage({ src, alt = '', ...props }: ImgHTMLAttributes<HTMLI
       setLoaded({ identity, url: null, failed: false });
       try {
         const response = await fetch(localUrl, {
-          signal: current.signal, redirect: 'error', credentials: 'omit', cache: 'no-store',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: current.signal, redirect: 'error', credentials: connected ? 'same-origin' : 'omit', cache: 'no-store',
+          headers: connected ? sessionHeaders() : token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!response.ok) throw new Error('Image unavailable');
         const blob = await response.blob();

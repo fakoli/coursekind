@@ -1,3 +1,4 @@
+import { sessionHeaders } from './client';
 import type { ImageUploadResponse } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
@@ -17,6 +18,7 @@ export async function uploadImage(
   const response = await fetch(`${BASE_URL}/uploads/images/${courseId}`, {
     method: 'POST',
     headers: {
+      ...sessionHeaders(),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
     body: formData,

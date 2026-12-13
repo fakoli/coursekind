@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/client';
+import { ApiError, connected } from '../api/client';
 import { authApi } from '../api/auth';
 import type { User, UserCreate, UserLogin } from '../types';
 
@@ -23,6 +23,21 @@ export function useAuth(queryClient?: QueryClient) {
   }, [queryClient]);
 
   const checkAuth = useCallback(async () => {
+    if (connected) {
+      const current = revision.current;
+      try {
+        const user = await authApi.me();
+        if (revision.current === current) {
+          setState({ user, isLoading: false, isAuthenticated: true, verificationError: null });
+        }
+      } catch {
+        if (revision.current === current) {
+          clearPrivateState(null);
+          setState({ ...signedOut, verificationError: 'Could not verify Anvil Connect. Reload this page to sign in again.' });
+        }
+      }
+      return;
+    }
     const token = localStorage.getItem('token');
     if (identity.current !== token || !token) clearPrivateState(token);
     if (!token) return;
@@ -50,6 +65,21 @@ export function useAuth(queryClient?: QueryClient) {
     // Synchronize the external session store before any authenticated descendants mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Auth boundary must clear caches synchronously before identity rendering.
     void checkAuth();
+    if (connected) {
+      const expired = () => {
+        clearPrivateState(null);
+        setState({ ...signedOut, verificationError: 'Your Anvil Connect session changed. Reload to sign in again.' });
+      };
+      const resume = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+      window.addEventListener('connect-expired', expired);
+      window.addEventListener('pageshow', resume);
+      window.addEventListener('focus', checkAuth);
+      return () => {
+        window.removeEventListener('connect-expired', expired);
+        window.removeEventListener('pageshow', resume);
+        window.removeEventListener('focus', checkAuth);
+      };
+    }
     const storage = (event: StorageEvent) => {
       if (event.key === 'token' || event.key === null) void checkAuth();
     };
@@ -63,7 +93,7 @@ export function useAuth(queryClient?: QueryClient) {
   }, [checkAuth]);
 
   useEffect(() => {
-    if (!state.isAuthenticated) return;
+    if (!state.isAuthenticated || connected) return;
     const token = localStorage.getItem('token');
     let expiresAt: number;
     try {
@@ -124,6 +154,16 @@ export function useAuth(queryClient?: QueryClient) {
     }
   };
   const logout = async () => {
+    if (connected) {
+      clearPrivateState(null);
+      setState({ ...signedOut, verificationError: 'Signing out of Anvil Connect…' });
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/_anvil-connect/logout';
+      document.body.append(form);
+      form.submit();
+      return;
+    }
     // Capture the authenticated request first, then end the local session immediately.
     const pending = authApi.logout();
     localStorage.removeItem('token');
