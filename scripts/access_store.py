@@ -74,6 +74,24 @@ class Store:
     def event(self, db, key, actor, action):
         db.execute("INSERT INTO events VALUES (?,?,?,?)", (key, actor, action, now()))
 
+    def reconcile(self, key, actor, identify):
+        condition = "id=? AND state='uncertain' AND principal IS NULL"
+        with self.connection() as db:
+            row = db.execute("SELECT email FROM invitations WHERE " + condition, (key,)).fetchone()
+            if not row:
+                raise Conflict("Refresh the list to see the latest status.")
+            try:
+                principal = identify("ck" + key, row["email"])
+            except Exception:
+                raise Conflict("Could not verify this account. Ask the Connect operator.") from None
+            changed = db.execute(
+                "UPDATE invitations SET principal=?,revision=revision+1 WHERE " + condition,
+                (principal, key),
+            )
+            if not changed.rowcount:
+                raise Conflict("Refresh the list to see the latest status.")
+            self.event(db, key, actor, "verify")
+
     def change(self, key, actor, revision, revoked):
         with self.connection() as db:
             changed = db.execute(

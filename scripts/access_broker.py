@@ -53,17 +53,12 @@ def identify(username, email):
 def enroll(store, actor, email):
     key = store.reserve(email, actor)
     username = "ck" + key
-    try:
-        connect.issue(username, email)
-    except connect.InvitationError as error:
-        if str(error).startswith("Unexpected side effect"):
-            store.finish(key, actor, "uncertain")
-            return 502, "Review the account before any further action."
-        store.finish(key, actor, "rejected")
-        return 409, "Check the address and whether this learner already uses Connect."
     state = "requested"
     try:
         connect.issue(username, email, confirm=True)
+    except connect.PreviewRejected:
+        store.finish(key, actor, "rejected")
+        return 409, "Check the address and whether this learner already uses Connect."
     except connect.InvitationError:
         state = "uncertain"
     try:
@@ -85,6 +80,7 @@ def dispatch(store, gateway, request):
     target = {
         "list": BASE,
         "invite": BASE,
+        "verify": BASE + "/verify",
         "change": BASE + "/access",
         "accept": "/api/v1/auth/me",
     }[op]
@@ -96,6 +92,11 @@ def dispatch(store, gateway, request):
     if op == "list":
         return 200, store.listing()
     body = request["body"]
+    if op == "verify":
+        if set(body) != {"id"} or not isinstance(body["id"], str):
+            raise ValueError
+        store.reconcile(body["id"], actor, identify)
+        return 200, "Account verified."
     if op == "change":
         if (
             set(body) != {"id", "revision", "revoked"}
@@ -154,7 +155,7 @@ if __name__ == "__main__":
     with Server(str(SOCKET), Handler) as server:
         server.store = Store(STATE / "access.db")
         server.gateway = Gateway(
-            os.environ["CONNECT_HOST"], os.environ["CONNECT_KEY"], STATE / "seen.db"
+            os.environ["CONNECT_HOST"], os.environ.pop("CONNECT_KEY"), STATE / "seen.db"
         )
         os.chown(SOCKET, 0, 10001)
         os.chmod(SOCKET, 0o660)

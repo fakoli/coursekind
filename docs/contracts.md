@@ -51,6 +51,7 @@ The hosted entry point checks the signed CourseKind application role and session
 | --- | --- |
 | `GET /invitations` | Newest first. Returns ID, email, creation and first sign-in times, state, manageable flag, revocation flag and revision. |
 | `POST /invitations` | JSON with one `email`. A 201 means setup was requested and the exact member grant was read back. |
+| `POST /invitations/verify` | Submit only the invitation `id` to reconnect an unverified identity after an interrupted setup. No email or grant changes. |
 | `POST /invitations/access` | Post the invitation `id`, current integer `revision` and desired boolean `revoked`. A 409 requires a refresh. |
 
 Use canonical paths without query parameters. Never automatically retry a timed-out write. Only a successful signed `GET /api/v1/auth/me` records acceptance. A failed recording can be retried by the next session check. Unknown principals still require the existing Connect grant. The broker denies revoked principals across hosted paths except health. It never changes global grants. The Unix socket and the web worker share a trust boundary for the request body. Keep the signing key private.

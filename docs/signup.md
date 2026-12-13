@@ -26,7 +26,7 @@ A hosted installation uses Anvil Connect invitations. Ask the operator for the C
 3. Search by email or select **Refresh**. The list also refreshes every 30 seconds while open. **Sending** means setup is running. **Pending** means the email was requested. **Accepted** records the first successful CourseKind session check. It tells you nothing about course progress.
 4. Select **Revoke access** and confirm the address to block the next CourseKind request, even from an existing session. A learner may still see a page already loaded or complete an in-flight request. Setup links and Connect accounts remain valid. **Restore access** reopens CourseKind for a learner who still has a Connect grant. Saved work and the original first sign-in date remain.
 
-This list covers invitations made here. Ask the Connect operator about existing accounts and invitations issued from the command line. If you see **Check setup**, avoid a second invitation. The operator can reconcile an interrupted write. Use access controls when available.
+This list covers invitations made here. Ask the Connect operator about existing accounts and invitations issued from the command line. For an unconfirmed invitation, select **Check setup** to verify the existing identity without resending email. If verification fails, contact the Connect operator. Use access controls when available.
 
 ## Invite a learner as an operator
 

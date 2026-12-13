@@ -43,7 +43,10 @@ export function Invitations() {
     setNotice('');
     setError('');
     try {
-      if (row) {
+      if (row && !row.manageable) {
+        await api.post('/invitations/verify', { id: row.id });
+        setNotice('Account verified. You can now manage access. Email delivery is still unconfirmed.');
+      } else if (row) {
         await api.post('/invitations/access', {
           id: row.id, revision: row.revision, revoked: !row.revoked,
         });
@@ -129,8 +132,12 @@ export function Invitations() {
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <span className={'rounded-full px-3 py-1 text-sm font-medium ' + (row.revoked ? 'bg-red-50 text-red-800' : row.accepted_at ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')}>
-                        {row.revoked ? 'Revoked' : row.accepted_at ? 'Accepted' : row.state === 'uncertain' ? 'Check setup' : pending}
+                        {row.revoked ? 'Revoked' : row.accepted_at ? 'Accepted' : row.state === 'uncertain' ? 'Unconfirmed' : pending}
                       </span>
+                      {!row.manageable && row.state === 'uncertain' && (
+                        <Button size="sm" variant="secondary" disabled={busy}
+                          onClick={() => void submit(row)}>Check setup</Button>
+                      )}
                       {row.manageable && (
                         <Button size="sm" variant="secondary" disabled={busy}
                           aria-label={action + ' access for ' + row.email} onClick={() => setConfirm(row)}>
@@ -139,8 +146,9 @@ export function Invitations() {
                       )}
                     </div>
                   </div>
-                  {row.state === 'uncertain' && <p className="text-sm text-amber-900">
-                    Ask the Connect operator to verify setup before sending more mail.
+                  {row.state === 'uncertain' && !row.accepted_at && <p className="text-sm text-amber-900">
+                    {row.manageable ? 'Account verified. Check whether the learner received their email.'
+                      : 'Check setup to verify this account without sending another email.'}
                   </p>}
                   {confirm?.id === row.id && confirm.revision === row.revision && (
                     <div className="rounded-xl bg-gray-50 p-4">

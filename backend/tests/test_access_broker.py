@@ -64,7 +64,7 @@ def test_enroll(call, monkeypatch):
             == 200
         )
         assert call(op="check", principal=email) == (200, False)
-    assert len(calls) == 4
+    assert len(calls) == 2
 
 
 def test_failed_identity_check(call, monkeypatch):
@@ -80,3 +80,66 @@ def test_failed_identity_check(call, monkeypatch):
     )
     row = call(op="list", assertion=signed(broker.BASE, role="admin"))[1][0]
     assert not row["manageable"] and row["state"] == "uncertain"
+
+
+def test_recover_mapping_without_resend(call, monkeypatch):
+    import hashlib
+    from unittest.mock import Mock
+
+    issue = Mock()
+    lookup = Mock(side_effect=[TimeoutError(), ValueError(), hashlib.sha256(b"sam").hexdigest()])
+    monkeypatch.setattr(broker.connect, "issue", issue)
+    monkeypatch.setattr(broker, "identify", lookup)
+    email = "sam@example.org"
+    assert (
+        call(
+            op="invite", assertion=signed(broker.BASE, "POST", role="admin"), body={"email": email}
+        )[0]
+        == 502
+    )
+
+    def listing():
+        return call(op="list", assertion=signed(broker.BASE, role="admin"))[1][0]
+
+    key = listing()["id"]
+
+    def verify():
+        return call(
+            op="verify",
+            assertion=signed(broker.BASE + "/verify", "POST", role="admin"),
+            body={"id": key},
+        )
+
+    with pytest.raises(broker.Conflict):
+        verify()
+    assert verify()[0] == 200
+    with pytest.raises(broker.Conflict):
+        verify()
+    lookup.assert_called_with("ck" + key, email)
+    assert issue.call_count == 1
+    assert listing()["manageable"] and listing()["state"] == "uncertain"
+    assert call(op="accept", assertion=signed("/api/v1/auth/me", sub="sam"))[1]
+    assert listing()["accepted_at"]
+    assert (
+        call(
+            op="change",
+            assertion=signed(broker.BASE + "/access", "POST", role="admin"),
+            body={"id": key, "revision": 1, "revoked": True},
+        )[0]
+        == 200
+    )
+    assert listing()["revoked"]
+
+
+def test_preview_rejection_leaves_no_invitation(call, monkeypatch):
+    def reject(*args, **kwargs):
+        raise broker.connect.PreviewRejected("private manager output")
+
+    monkeypatch.setattr(broker.connect, "issue", reject)
+    status, detail = call(
+        op="invite",
+        assertion=signed(broker.BASE, "POST", role="admin"),
+        body={"email": "duplicate@example.org"},
+    )
+    assert status == 409 and "private" not in detail
+    assert call(op="list", assertion=signed(broker.BASE, role="admin")) == (200, [])

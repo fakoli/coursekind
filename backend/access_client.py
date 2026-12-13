@@ -11,7 +11,7 @@ BASE = "/api/v1/invitations"
 
 async def call(socket, op, **payload):
     try:
-        async with asyncio.timeout(390 if op == "invite" else 6):
+        async with asyncio.timeout(390 if op == "invite" else 45 if op == "verify" else 6):
             reader, writer = await asyncio.open_unix_connection(socket, limit=8 * 1024 * 1024)
             try:
                 writer.write(json.dumps({"op": op, **payload}).encode() + b"\n")
@@ -28,6 +28,7 @@ async def manage(socket, request: Request, assertion: str):
     op = {
         ("GET", BASE): "list",
         ("POST", BASE): "invite",
+        ("POST", BASE + "/verify"): "verify",
         ("POST", BASE + "/access"): "change",
     }.get((request.method, request.url.path))
     if not op:

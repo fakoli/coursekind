@@ -63,3 +63,15 @@ it('hides the list after losing authorization and never retries a write', async 
   expect(screen.getByText(/Cannot load/)).toBeTruthy();
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+it('checks an uncertain account without resending email', async () => {
+  const row = { ...entry, state: 'uncertain', manageable: false };
+  vi.spyOn(api, 'get').mockResolvedValueOnce([row])
+    .mockResolvedValue([{ ...row, manageable: true, revision: 1 }]);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  show();
+  fireEvent.click(await screen.findByText('Check setup'));
+  await screen.findByText('Revoke access');
+  expect(post).toHaveBeenCalledWith('/invitations/verify', {id: entry.id});
+  expect(post).toHaveBeenCalledTimes(1);
+});
