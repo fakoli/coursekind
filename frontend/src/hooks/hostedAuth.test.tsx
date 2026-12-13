@@ -36,6 +36,7 @@ it('hides drafts on a temporary outage, restores the same session and clears on 
   me.mockRejectedValueOnce(new ApiError('expired', 401));
   fireEvent.focus(window);
   await waitFor(() => expect(draft).not.toBeInTheDocument());
+  expect(screen.getByText('Reload session')).toBeVisible();
 });
 
 it('leaves ordinary local responses alone without a session meta tag', () => {

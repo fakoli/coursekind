@@ -1,3 +1,4 @@
+import { connected } from '../../api/client';
 import { Link } from 'react-router-dom';
 import { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,7 +29,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       ) : auth.isLoading ? <p role="status">Checking session…</p> : auth.verificationError ? (
         <div role="alert" className="p-6 space-y-3">
           <p>{auth.verificationError}</p>
-          <button className="px-3 py-2 underline" onClick={() => { void auth.checkAuth(); }}>Retry session</button>
+          {connected ? (
+            <button className="px-3 py-2 underline" onClick={() => window.location.reload()}>Reload session</button>
+          ) : (
+            <button className="px-3 py-2 underline" onClick={() => { void auth.checkAuth(); }}>Retry session</button>
+          )}
           <button className="px-3 py-2 underline" onClick={() => { void auth.logout().catch(() => undefined); }}>Sign out</button>
         </div>
       ) : children}
