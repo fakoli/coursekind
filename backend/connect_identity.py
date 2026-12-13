@@ -35,6 +35,9 @@ class Gateway:
             db.execute("CREATE INDEX IF NOT EXISTS expiry ON seen(expires)")
 
     def verify(self, assertion: str, method: str, target: bytes) -> tuple[str, str, int]:
+        return self.verify_role(assertion, method, target)[:3]
+
+    def verify_role(self, assertion: str, method: str, target: bytes) -> tuple[str, str, int, bool]:
         try:
             if len(assertion) > 2048:
                 raise InvalidIdentity()
@@ -75,6 +78,7 @@ class Gateway:
                 principal,
                 hashlib.sha256(json.dumps(binding).encode()).hexdigest(),
                 c["session_exp"],
+                c.get("role") == "admin",
             )
         except (ValueError, KeyError, TypeError, binascii.Error, sqlite3.IntegrityError) as exc:
             raise InvalidIdentity() from exc
