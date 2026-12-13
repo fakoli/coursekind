@@ -6,7 +6,7 @@
 
 **Start with a learner who has a concrete task.** Can they find or build one useful lesson, correct a misunderstanding and solve a different problem unaided a week later? CourseKind can show where someone stopped and what they scored. The part we need to investigate is what they can do after they return.
 
-The assessment and proposed walkthroughs below describe the baseline before this pilot. The current [acceptance catalog](journey-catalog.md) includes the two follow-up scenarios. No participant outcomes are implied.
+The assessment and proposed walkthroughs below describe the baseline before this pilot. The current [acceptance catalog](journey-catalog.md) includes four follow-up scenarios. No participant outcomes are implied.
 
 ## What changed in the pilot
 
@@ -16,7 +16,7 @@ The assessment and proposed walkthroughs below describe the baseline before this
 - A missed item is eligible for review after 24 hours, including after a successful immediate retry or course completion. An author can supply a second example and answer. Otherwise the prompt reappears without choices. The dashboard offers one due question at a time. Practice again schedules another day. I remembered is a self-report available after entering an answer. The text stays in the browser. These actions never change the quiz score.
 - Authors can optionally set expected console output. The learner sees a match, mismatch or unchecked run, independently of execution errors. The result records solution use. A single output match cannot prove correctness for arbitrary inputs.
 
-The pilot uses content-based version identifiers. A changed answer key, prompt or option list no longer matches the pending version. An identical restore can bring it back. Keep the same lesson and skill wording when comparing attempts. The one-day interval is a product hypothesis. The separate one-week learner check below remains open.
+The pilot uses content-based version identifiers. A changed answer key, prompt or option list no longer matches the pending version. An identical restore can bring it back. Keep the same lesson and skill wording when comparing attempts. The one-day interval is a product hypothesis. The [one-week check and AI student](teach-back.md) now support a personal follow-up on AI-enabled lessons. The controlled learner study below still needs participants and independently scored tasks.
 
 ## Who is the customer?
 

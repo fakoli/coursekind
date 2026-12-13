@@ -4,7 +4,7 @@
 
 [Customer, learning goals and first walkthroughs](learning-journeys.md) · [Detailed acceptance steps and policies](../user-journeys.md) · [Local operating guide](coursekind-local-v1.md)
 
-**51 active journey IDs** cover the original 40, six workspace journeys, three additions for phones and two new study journeys. The IDs describe product behavior. Several belong to the same customer experience. For example, someone opening a shared lesson on a phone can cross account, sharing, course, study and navigation tests in minutes.
+**53 active journey IDs** cover the original 40, six workspace journeys, three additions for phones and four new study journeys. The IDs describe product behavior. Several belong to the same customer experience. For example, someone opening a shared lesson on a phone can cross account, sharing, course, study and navigation tests in minutes.
 
 Each linked ID opens its [Playwright scenario](../../frontend/e2e). The last column describes what to check, including follow-up observations beyond individual assertions. These are expectations for the next walkthrough. No new browser results or learner outcomes are recorded here.
 
@@ -35,6 +35,8 @@ A learner can use any available activity. A lesson can omit cards, quizzes or pr
 | [STUDY-06](../../frontend/e2e/modules-study.spec.ts#L302) | Stop after a lesson and return later. | Next records completion, Continue learning finds unfinished work, Finish persists 100% and Review course reopens the first lesson. |
 | [STUDY-07](../../frontend/e2e/learning-journeys.spec.ts#L12) | Practice a missed concept after finishing. | Compare a private card answer, correct a quiz mistake and test output. A day later, try a fresh follow-up. Revisit a missed answer the next day. Confirm completion and quiz scores stay intact. |
 | [STUDY-08](../../frontend/e2e/learning-journeys.spec.ts#L168) | Revisit a shared lesson after the author changes it. | Check old wording in the attempt history. Suppress changed or revoked questions in dashboard reviews. Restoring identical content makes its pending review eligible again. |
+| [STUDY-09](../../frontend/e2e/weekly.spec.ts#L20) | [Teach the AI and test myself a week later](teach-back.md). | Clarify a misconception, check the due boundary, try an unseen problem before recall, report help separately and recover from failed feedback without losing answers or paying twice. |
+| [STUDY-10](../../frontend/e2e/weekly.spec.ts#L99) | Schedule without teaching and return late. | Distinguish absence from failure. Start late, revoke the share, then return through history. Confirm old prompts disappear. |
 | [PATH-05](../../frontend/e2e/paths-sharing.spec.ts#L107) | Work through several courses toward a goal. | Retain this learner's progress. Each course contributes equally using its fraction of completed modules. Empty or inaccessible courses contribute zero. |
 | [STATS-01](../../frontend/e2e/stats-ai-settings.spec.ts#L30) | See how often I studied this week. | Explicit activity counts. More than 30 minutes apart starts another session. Check sessions as they leave the rolling seven days. |
 | [STATS-02](../../frontend/e2e/stats-ai-settings.spec.ts#L50) | Understand my current and longest streak. | Repeats on the same local date count once. Check consecutive dates, yesterday, a missed day and preservation of the longest streak. |
@@ -122,9 +124,9 @@ At this revision, run `npm run test:e2e:list -- --reporter=list` in `frontend/` 
 
 | Count | What was counted |
 | --- | --- |
-| 51 | Distinct active IDs across the six sections above. |
-| 54 | Chromium scenarios. WORKSPACE-04, WORKSPACE-05 and WORKSPACE-06 each have a second case. |
-| 57 | Listed executions across ten spec files. Mobile WebKit repeats COURSE-06, SHARE-06 and SUPPORT-03. |
+| 53 | Distinct active IDs across the six sections above. |
+| 56 | Chromium scenarios. WORKSPACE-04, WORKSPACE-05 and WORKSPACE-06 each have a second case. |
+| 59 | Listed executions across eleven spec files. Mobile WebKit repeats COURSE-06, SHARE-06 and SUPPORT-03. |
 | 1 deferred | AI-06, Codex subscription sign-in, stays outside the active list. OpenAI API key support is a separate flow. |
 
 Listing tests establishes coverage on paper. A browser pass needs observed results, and an educational claim needs evidence from people. A provider fixture can exercise the interface without establishing live generation quality. A saved notification preference alone says nothing about delivery.
