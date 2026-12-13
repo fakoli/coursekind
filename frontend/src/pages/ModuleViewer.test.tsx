@@ -373,3 +373,38 @@ it('resolves a failed quiz before accepting a newer submission and keeps the new
   expect(persistedScore).toBe(100);
   expect(attempts).toHaveLength(4);
 });
+
+it('records a pre-reveal attempt without persisting the draft or reusing it on the next card', async () => {
+  const state = installJourneyApi([makeModule()]);
+  renderJourney(<ModuleViewer />, '/courses/c1/modules/m1', '/courses/:courseId/modules/:moduleId');
+  fireEvent.click(await screen.findByRole('button', { name: 'Flashcards (2)' }));
+  const input = screen.getByLabelText('Your best guess');
+  fireEvent.change(input, { target: { value: 'my private scratch answer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Flip flashcard' }));
+  expect(screen.getByText('my private scratch answer')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next flashcard' }));
+  expect(screen.getByLabelText('Your best guess')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: 'Flip flashcard' }));
+  await waitFor(() => expect(state.actions.filter(a => a.action === 'review_flashcard')
+    .map(a => a.attempted_before_reveal)).toEqual([true, false]));
+  expect(JSON.stringify(state.actions)).not.toContain('my private');
+});
+
+it('presents past answers in their original version and sends the quiz that was displayed', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.personal.set('m1', { quiz_history: [
+    { score: 0, created_at: '2026-10-01T12:00:00Z' },
+    { version: 'abc123456', score: 50, version_attempt: 1, created_at:'2026-10-02T12:00:00Z',
+      items: [{ question:'Old wording', chosen:'bad', correct:'good', matched:false }] },
+  ] });
+  renderJourney(<ModuleViewer />, '/courses/c1/modules/m1', '/courses/:courseId/modules/:moduleId');
+  fireEvent.click(await screen.findByRole('button', { name: /^Quiz/ }));
+  fireEvent.click(await screen.findByText('Attempt history'));
+  expect(screen.getByText(/Version unavailable/)).toBeVisible();
+  expect(screen.getByText('Old wording')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '6' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit Quiz' }));
+  await waitFor(() => expect(state.actions.find(a => a.action === 'submit_quiz')?.quiz_snapshot)
+    .toEqual(makeModule().quiz?.questions));
+  expect(await screen.findByText(/Review tomorrow/)).toBeInTheDocument();
+});

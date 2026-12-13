@@ -21,6 +21,8 @@ import { CodeSandbox } from '../components/module-editor/CodeSandbox';
 import { useModule, useModules } from '../hooks/useModules';
 import { useCourse } from '../hooks/useCourses';
 import { useUpdateModuleProgress, useModuleProgress } from '../hooks/useProgress';
+import { RecallPrompt } from '../components/flashcards/RecallPrompt';
+import { ApiError } from '../api/client';
 import { useActiveStudyTime } from '../hooks/useActiveStudyTime';
 import type { ExecutionResult } from '../services/codeExecution';
 import type { UpdateModuleProgressRequest } from '../api/progress';
@@ -58,6 +60,8 @@ function StudyModule() {
   const [requestedTab, setActiveTab] = useState<ViewTab>('content');
   const [currentFlashcardIndex, setCurrentFlashcardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [guess, setGuess] = useState({ card: '', text: '' });
+  const [quizChanged, setQuizChanged] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizSubmissionPending, setQuizSubmissionPending] = useState(false);
@@ -189,6 +193,10 @@ function StudyModule() {
 
   const safeFlashcardIndex = Math.min(currentFlashcardIndex, Math.max(0, filteredFlashcards.length - 1));
 
+  const displayedCard = filteredFlashcards[safeFlashcardIndex];
+  const displayedKey = displayedCard?.id ?? `index:${displayedCard?.originalIndex}`;
+  const guessText = guess.card === displayedKey ? guess.text : '';
+
   // Handle rating a flashcard
   const trackFlashcardReview = (): Promise<void> => {
     const flashcard = filteredFlashcards[safeFlashcardIndex];
@@ -222,7 +230,10 @@ function StudyModule() {
     const pending = pendingFlashcardReviews.current.get(encounter.actionKey);
     if (pending) return pending;
     const currentEncounter = encounter;
-    const saved = saveAction(encounter.actionKey, { action: 'review_flashcard', flashcard_id: flashcard.id })
+    const saved = saveAction(encounter.actionKey, {
+      action: 'review_flashcard', flashcard_id: flashcard.id,
+      attempted_before_reveal: Boolean(guessText.trim()),
+    })
       .then(() => { currentEncounter.saved = true; })
       .catch(error => {
         showError('Could not save your flashcard review. Please try again.');
@@ -256,6 +267,7 @@ function StudyModule() {
   // Reset index when filter changes - MUST be before early returns to follow Rules of Hooks
   useEffect(() => {
     setCurrentFlashcardIndex(0);
+    setGuess({ card: '', text: '' });
     setIsFlipped(false);
     flashcardReviewEncounter.current = null;
   }, [flashcardFilter]);
@@ -292,6 +304,7 @@ function StudyModule() {
 
   const handleFlashcardNav = (direction: 'prev' | 'next') => {
     setIsFlipped(false);
+    setGuess({ card: '', text: '' });
 
     // Track flashcard review when navigating to next card (indicates user reviewed current card)
     if (direction === 'next') void trackFlashcardReview().catch(() => {});
@@ -322,10 +335,15 @@ function StudyModule() {
     quizEncounterKey.current = encounterKey;
     setQuizSubmissionPending(true);
     try {
-      await saveAction(encounterKey, { action: 'submit_quiz', quiz_score: score, quiz_answers: snapshot });
+      await saveAction(encounterKey, {
+        action: 'submit_quiz', quiz_score: score, quiz_answers: snapshot, quiz_snapshot: allQuizQuestions,
+      });
       setSubmittedQuizAnswers(snapshot);
       setQuizSubmitted(true);
-    } catch { showError('Could not save your quiz. Please try again.'); }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) setQuizChanged(true);
+      else showError('Could not save your quiz. Please try again.');
+    }
     finally { setQuizSubmissionPending(false); }
   };
 
@@ -403,11 +421,33 @@ function StudyModule() {
         )}
       </div>
 
-      {failedStudyAction && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
+      {quizChanged && <p role="alert">This quiz changed. <Button onClick={() => window.location.reload()}>Reload the current quiz</Button></p>}
+      {failedStudyAction && !quizChanged && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
       {personalSaveError && <div role="alert">Could not save your personal changes. <Button onClick={() => savePersonal(personalDraft.current)}>Retry save</Button></div>}
       {personalError && <p role="alert">Could not load saved study state. Reload before editing your personal practice.</p>}
       {personal?.quiz_attempts ? <p>Saved quiz attempts: {personal.quiz_attempts} · Latest score: {personal.quiz_score}%</p> : null}
-      {personal?.quiz_history?.length ? <details><summary>Quiz history</summary><ul>{personal.quiz_history.map((attempt, i) => <li key={i}>{new Date(attempt.created_at).toLocaleString()}: {attempt.score}%</li>)}</ul></details> : null}
+      {personal?.quiz_history?.length ? (
+        <details className="rounded-xl border border-gray-200 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Attempt history</summary>
+          <ol className="space-y-4 mt-3">
+            {personal.quiz_history.map((attempt, i) => (
+              <li key={i} className="break-words">
+                <p className="font-medium">{new Date(attempt.created_at).toLocaleString()} · {attempt.score}%</p>
+                <p className="text-gray-600">{attempt.version
+                  ? `Version ${attempt.version.slice(0, 8)} · ${attempt.version_attempt === 1 ? 'First attempt' : 'Retry ' + ((attempt.version_attempt ?? 1) - 1)}`
+                  : 'Version unavailable'}</p>
+                {attempt.items?.map((item, index) => (
+                  <div key={index} className="border-l-2 border-indigo-200 mt-2 pl-3">
+                    <p>{item.question}</p>
+                    <p>Your answer · {item.chosen}</p>
+                    <p>{item.matched ? 'Correct' : `Correct answer · ${item.correct}`}</p>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
       {/* Tabs */}
       <div className="border-b border-gray-200">
         <nav aria-label="Module study activities" className="collection-tabs activity-tabs">
@@ -531,6 +571,8 @@ function StudyModule() {
                   </Card>
                 </div>
               </button>
+              <RecallPrompt revealed={isFlipped} guess={guessText}
+                onChange={text => setGuess({ card: displayedKey, text })} />
               {isFlipped && <RatingButtons onRate={handleRateFlashcard} currentRating={currentRating} isLoading={rateFlashcard.isPending} />}
 
               <div className="flex items-center gap-4">
@@ -572,7 +614,8 @@ function StudyModule() {
                     Score: {calculateQuizScore()}%
                   </p>
                   <p className="text-gray-600 mt-1">
-                    {calculateQuizScore() >= 70 ? 'Great job!' : 'Keep practicing!'}
+                    {calculateQuizScore() === 100 ? 'All answers correct on this attempt.' :
+                      'Review tomorrow from your dashboard. Missed questions stay scheduled even if you retry now.'}
                   </p>
                   <div className="flex flex-wrap justify-center gap-3 mt-4">
                     <Button
@@ -640,6 +683,11 @@ function StudyModule() {
                     );
                   })}
                 </div>
+                {quizSubmitted && submittedQuizAnswers?.[qIndex] !== question.correct_index && (
+                  <p className="mt-3 text-sm text-gray-800">
+                    Correct answer · {question.options[question.correct_index]}
+                  </p>
+                )}
                 {quizSubmitted && question.explanation && (
                   <p className="mt-4 text-sm text-gray-600 bg-gray-50 p-3 rounded">
                     <strong>Explanation:</strong> {question.explanation}
@@ -670,6 +718,8 @@ function StudyModule() {
               key={`${courseId}:${moduleId}`}
               sandbox={module.sandbox}
               savedCode={localPracticeCode ?? personal?.practice_code ?? undefined}
+              solutionSeen={personal?.solution_seen || personalDraft.current.solution_seen}
+              onSolutionRevealed={() => void savePersonal({ action: 'save_state', solution_seen: true })}
               onCodeChange={code => {
                 setLocalPracticeCode(code);
                 void savePersonal({ action: 'save_state', practice_code: code });
@@ -677,11 +727,14 @@ function StudyModule() {
               onExecuted={async (code, result) => {
                 try {
                   await saveAction(`practice:${crypto.randomUUID()}`, { action: 'practice', practice_code: code,
-                    practice_result: { success: result.success, output: result.output, error: result.error } });
+                    practice_result: { success: result.success, output: result.output, error: result.error,
+                      output_matches: result.output_matches, solution_seen: result.solution_seen } });
                 } catch { showError('Could not save your practice run. Please try again.'); }
               }}
             />}
-            {personal?.practice_history?.length ? <details><summary>Saved practice runs: {personal.practice_history.length}</summary><ol className="space-y-3">{personal.practice_history.map((attempt, index) => <li key={index}><p>{new Date(attempt.created_at).toLocaleString()} · {attempt.result.success ? 'Executed' : 'Execution error'}</p><pre className="text-sm whitespace-pre-wrap">{attempt.result.output || attempt.result.error}</pre></li>)}</ol></details> : null}
+            {personal?.practice_history?.length ? <details><summary>Saved practice runs: {personal.practice_history.length}</summary><ol className="space-y-3">{personal.practice_history.map((attempt, index) => <li key={index}><p>{new Date(attempt.created_at).toLocaleString()} · {attempt.result.success ? 'Executed' : 'Execution error'}
+              {attempt.result.output_matches !== undefined && (attempt.result.output_matches ? ' · Output matched' : ' · Output differed')}
+              {attempt.result.solution_seen && ' · Solution viewed'}</p><pre className="text-sm whitespace-pre-wrap">{attempt.result.output || attempt.result.error}</pre></li>)}</ol></details> : null}
           </CardContent>
         </Card>
       )}
