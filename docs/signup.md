@@ -19,6 +19,15 @@ A hosted installation uses Anvil Connect invitations. Ask the operator for the C
 | The verification code expired | Restart verification in the same browser and use the newest message. |
 | CourseKind reports a changed session | Select **Reload session** and sign in again. An expired tab cannot recover unsaved answers. |
 
+## Manage invitations in CourseKind
+
+1. Sign in with the CourseKind **admin** role and open **Admin**. If you cannot see Invitations, ask the operator to check the [host configuration](operations.md#enable-invitation-administration) and your resource role.
+2. Enter one new learner's email. Check the spelling before selecting **Send invitation**. Connect creates a CourseKind member and requests a password setup email. This briefly restarts the sign-in service. Give the learner your CourseKind address separately.
+3. Search by email or select **Refresh**. The list also refreshes every 30 seconds while open. **Sending** means setup is running. **Pending** means the email was requested. **Accepted** records the first successful CourseKind session check. It tells you nothing about course progress.
+4. Select **Revoke access** and confirm the address to block the next CourseKind request, even from an existing session. A learner may still see a page already loaded or complete an in-flight request. Setup links and Connect accounts remain valid. **Restore access** reopens CourseKind for a learner who still has a Connect grant. Saved work and the original first sign-in date remain.
+
+This list covers invitations made here. Ask the Connect operator about existing accounts and invitations issued from the command line. If you see **Check setup**, avoid a second invitation. The operator can reconcile an interrupted write. Use access controls when available.
+
 ## Invite a learner as an operator
 
 Run the command on the Connect identity host with an authorized operator account. The manager must support email setup, named resource roles and the explicit manifest option. Configure SMTP in Connect and verify the sending domain before inviting people. CourseKind uses the existing sender. No SMTP key belongs in the CourseKind environment or browser.

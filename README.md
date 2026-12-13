@@ -32,6 +32,8 @@ Open [the app](http://localhost:5173), register locally and choose **Engineering
 
 ## Host it for a group
 
+On a configured Connect installation, CourseKind admins can [invite learners, check first sign-in and manage access](docs/signup.md#manage-invitations-in-coursekind) from **Admin**.
+
 Follow [deployment and recovery](docs/operations.md) for Docker Compose, a persistent volume and Anvil Connect sign-in. For an account, follow [hosted signup and email setup](docs/signup.md). Hosted access requires a resource grant. Course visibility applies inside this boundary. Local and hosted identities are separate.
 
 ## Project
