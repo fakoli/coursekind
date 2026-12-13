@@ -67,6 +67,7 @@ def lesson_data(course, entry, index):
 async def seed(db):
     source = Path(__file__).with_name("starter_catalog.json")
     catalog = json.loads(source.read_text(encoding="utf-8"))
+    cases = json.loads(source.with_name("starter_cases.json").read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
     seen = set()
     async with db.transaction():
@@ -100,13 +101,48 @@ async def seed(db):
                 mid = stable_id(spec["slug"] + "/" + entry["slug"])
                 data = lesson_data(spec, entry, index).model_dump(mode="json")
                 data["flashcards"] = identified_cards(mid, data["flashcards"])
-                module = Module(id=mid, course_id=cid, created_at=now, updated_at=now, **data)
                 old = await db.get("modules", mid)
                 if mid in seen or old and old.get("course_id") != cid:
                     raise ValueError("Starter module ID conflict")
                 seen.add(mid)
-                if not old:
-                    await db.create("modules", module.model_dump(mode="json"))
+                # Only upgrade the exact v1 content. Keep the graded quiz, stable
+                # card identities and all learner records intact across editions.
+                if old and (
+                    old.get("case_questions")
+                    or any(old.get(key) != value for key, value in data.items())
+                ):
+                    continue
+                case = cases[spec["slug"] + "/" + entry["slug"]]
+                changes = {
+                    "content_markdown": data["content_markdown"].replace(
+                        "## Interview rehearsal",
+                        f"## Case study · {case['title']}\n\n{case['brief']}\n\n"
+                        f"### Worked example\n\n{case['reasoning']}\n\n"
+                        f"### Change one assumption\n\n{case['challenge']}\n\n"
+                        "## Interview rehearsal",
+                    ),
+                    "case_questions": case["checks"],
+                    "flashcards": identified_cards(
+                        mid,
+                        data["flashcards"]
+                        + [
+                            {
+                                "front": q["question"],
+                                "back": q["options"][q["correct_index"]] + ". " + q["explanation"],
+                            }
+                            for q in case["checks"]
+                        ],
+                    ),
+                }
+                module = Module(
+                    id=mid, course_id=cid, created_at=now, updated_at=now, **(data | changes)
+                )
+                record = module.model_dump(mode="json")
+                if old:
+                    fields = {key: record[key] for key in (*changes, "updated_at")}
+                    await db.update("modules", mid, fields)
+                else:
+                    await db.create("modules", record)
 
 
 async def main():

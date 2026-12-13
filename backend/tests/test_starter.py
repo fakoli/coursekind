@@ -23,6 +23,21 @@ async def test_seeded_learning_cycle(tmp_path):
         _, summaries = await services.get_course_with_modules(course.id, "student")
         lesson = await ModuleService(db).get_module(course.id, summaries[0].id, "student")
         assert lesson.quiz.questions and lesson.flashcards and lesson.sandbox.expected_output
+        assert len(lesson.case_questions) == 2
+        assert len(lesson.flashcards) == 4
+        original = await db.get("modules", lesson.id)
+        before, after = lesson.content_markdown.split("## Case study · ")
+        legacy = before + "## Interview rehearsal" + after.split("## Interview rehearsal")[1]
+        for mid in [lesson.id, summaries[1].id]:
+            await db.update(
+                "modules",
+                mid,
+                {
+                    "case_questions": [],
+                    "flashcards": original["flashcards"][:2],
+                    "content_markdown": legacy if mid == lesson.id else "Local notes",
+                },
+            )
         questions = lesson.quiz.questions
         await ProgressService(db).update_module_progress(
             "student",
@@ -37,6 +52,12 @@ async def test_seeded_learning_cycle(tmp_path):
         assert first["stage"] == "available"
         await seed(db)
         assert await check.get("student", course.id, lesson.id) == first
+        upgraded = await db.get("modules", lesson.id)
+        for key in ["flashcards", "quiz", "case_questions", "content_markdown", "created_at"]:
+            assert upgraded[key] == original[key]
+        await seed(db)
+        assert await db.get("modules", lesson.id) == upgraded
+        assert (await db.get("modules", summaries[1].id))["content_markdown"] == "Local notes"
         assert len(await db.list("modules")) == 16
         with pytest.raises(ForbiddenException):
             await ModuleService(db).delete_module(course.id, lesson.id, "student")
