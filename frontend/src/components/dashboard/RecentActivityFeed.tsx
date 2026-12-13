@@ -18,6 +18,7 @@ function getActivityIcon(type: ActivityType) {
       return <BookOpen className="w-4 h-4 text-orange-500" />;
     case 'practice':
       return <PlayCircle className="w-4 h-4 text-blue-500" />;
+    case 'recall':
     case 'flashcard_reviewed':
       return <FileText className="w-4 h-4 text-blue-500" />;
   }
@@ -37,6 +38,8 @@ function getActivityLabel(type: ActivityType): string {
       return 'Practiced code';
     case 'flashcard_reviewed':
       return 'Reviewed flashcards';
+    case 'recall':
+      return 'Practiced from memory';
   }
 }
 

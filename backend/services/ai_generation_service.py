@@ -208,6 +208,9 @@ class AIGenerationService:
             raise AIServiceException("AI generation is not enabled for this course")
         prompt = (
             "Create a clear, useful 600–1000 word lesson with examples and headings. "
+            "Open with a concrete task and a prediction question. Pair a worked example "
+            "with a different problem to try independently. Ask the learner to explain "
+            "their reasoning before showing a check. Code examples must be self-contained. "
             f"Course: {context}\nModule: {request.module_title}"
             f"\nRequirements: {request.module_prompt}"
         )
@@ -264,9 +267,12 @@ class AIGenerationService:
             size = min(5, count - offset)
             quiz = await self._structured(
                 f"Create exactly {size} distinct multiple-choice questions. "
+                "Explain the misconception behind a tempting wrong answer. For each item "
+                "write a short follow-up using a different example of the same skill. "
+                "It must make sense without the lesson or choices. Give a concise model answer. "
                 f"Already covered: {[q.question for q in questions]}"
                 f"\nLesson: {content[:16000]}",
-                '{"questions":[{"question":"Question","options":["A","B","C","D"],"correct_index":0,"explanation":"Explanation"}]}',
+                '{"questions":[{"question":"Question","options":["A","B","C","D"],"correct_index":0,"explanation":"Explanation","objective":"Skill","review_prompt":"New open question","review_answer":"Worked answer"}]}',
                 lambda d: validate_quiz(d, size),
             )
             questions.extend(quiz.questions)
