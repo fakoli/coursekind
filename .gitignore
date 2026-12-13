@@ -105,3 +105,8 @@ graphify-out/
 # Disposable browser acceptance artifacts
 frontend/playwright-report/
 frontend/test-results/
+
+# Local planning and session files
+.superpowers/
+.remember/
+site/dist/

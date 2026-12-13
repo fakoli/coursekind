@@ -480,6 +480,7 @@ class ModuleService(BaseService):
         return Module(
             id=data["id"],
             course_id=data["course_id"],
+            case_questions=data.get("case_questions", []),
             title=data["title"],
             description=data.get("description", ""),
             objectives=data.get("objectives", []),

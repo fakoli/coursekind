@@ -67,3 +67,27 @@ Check signed admin and ordinary learner sessions separately. Verify a disposable
 Protect and back up the entire state directory with the learner database. It contains email addresses, subject hashes, an audit trail and replay state. Limit access and retention to operational needs. Stop new traffic and wait for in-progress invitations before changing the service. Restart it on code updates. Restore the matching ledger and reconcile later revocations before reopening traffic. Roll back to compatible enforcement or keep the gateway route closed.
 
 After an interrupted invitation, use **Check setup** in Admin. This verifies the original email, username, identity and grant and reconnects a matching account without new mail. If it fails, correlate the address in the ledger with Connect username `ck` followed by the invitation ID. Verify address, OIDC identity, email request and exact member grant. An uncertain row without a verified mapping cannot block that user. Restrict the affected account through Connect while reconciling. Never assume mail failure means no access was granted.
+
+## Personal Pi service
+
+This integration is experimental. A Linux smoke test with Pi 1.10.0 confirmed a short Codex text response. Automated tests use simulated providers. They do not establish long-running token renewal, account quota enforcement or Gemini plan availability. Validate these on your host before relying on the bridge.
+
+This optional Linux integration is for one trusted owner on a dedicated CourseKind host. Leave both Pi settings unset for an Anvil-only default. API keys remain a per-learner choice. Read the [usage and data boundaries](local-codex-subscription.md) first.
+
+1. Use a dedicated unprivileged host account with Pi 1.10.0 and Python 3.11 or later. Sign in interactively in Pi using `/login openai-codex` or `/login google-ai-ultra`. Check the plan and extra-credit settings in the corresponding account. Google requires renewed sign-in after seven days. Recheck [supported plans](https://docs.pi.dev/latest/subscriptions) when upgrading Pi.
+2. Confirm the intended learner's stable CourseKind ID from their authenticated profile (`/api/v1/auth/me`). Use this ID for both services. Never substitute a display name, role or email. Give the web deployment exclusive access to group 10001 and the socket directory. Processes with that access are trusted with billable requests.
+3. Install [the bridge](../scripts/pi_bridge.py) as a root-owned file at `/opt/coursekind/pi_bridge.py` and [the unit](../scripts/coursekind-pi.service) in `/etc/systemd/system/`. Set `PI_OWNER_ID` and the absolute path `PI_BINARY` in a root-only `/etc/coursekind/pi.env`. Use a service drop-in under `[Service]` with `User=piowner` and `ReadWritePaths=/home/piowner/.pi/agent`, substituting the actual account and directory. Run `systemctl daemon-reload` and `systemctl enable --now coursekind-pi.service`.
+4. Set `PI_OWNER_ID` and `PI_SOCKET=/run/coursekind-pi/text.sock` in the private web environment. Add the directory mount below to a Compose override alongside your existing site overrides. Keep Pi credentials, CLI and home directory on the host. Recreate the web service.
+
+```yaml
+services:
+  web:
+    volumes:
+      - /run/coursekind-pi:/run/coursekind-pi:ro
+```
+
+Verify the owner sees the appropriate model in Settings and can generate a short response. Verify a second learner sees Anvil and their personal API choices only. Explicit selections take precedence over defaults. When the service is unavailable, check the unit and renew Pi sign-in as needed. Requests fail without switching providers. To retire the service, select Anvil, remove the web settings and mount, recreate web, then disable and stop the unit.
+
+## Starter updates
+
+Back up the data volume before changing editions. At startup the installer updates unmodified first-edition lessons in a single transaction. It keeps original quiz content, card IDs and learner records. Locally edited modules remain as they were. Verify 16 bundled cases on a fresh install and compare progress counts on upgrades. To undo content updates, restore the pre-upgrade snapshot alongside the prior image during a maintenance window. Account for later learner writes before restoring.

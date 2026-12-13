@@ -55,3 +55,11 @@ The hosted entry point checks the signed CourseKind application role and session
 | `POST /invitations/access` | Post the invitation `id`, current integer `revision` and desired boolean `revoked`. A 409 requires a refresh. |
 
 Use canonical paths without query parameters. Never automatically retry a timed-out write. Only a successful signed `GET /api/v1/auth/me` records acceptance. A failed recording can be retried by the next session check. Unknown principals still require the existing Connect grant. The broker denies revoked principals across hosted paths except health. It never changes global grants. The Unix socket and the web worker share a trust boundary for the request body. Keep the signing key private.
+
+## Practice and AI routing
+
+The module response can include `case_questions`, an ordered list of quiz-shaped practice items. The reader reveals explanations locally. These choices create no grade, event, credit charge or weekly-check input. The original graded quiz remains the source of the weekly assessment snapshot.
+
+The server resolves text generation from the signed learner ID and the saved provider and model. Settings return masked credential metadata. The client never receives a reusable key from the server. A personal API key belongs to one learner and one provider. A Pi request requires both a configured Unix socket and a matching owner. `pi_enabled` signals eligibility, not plan availability. The model list requires a current Pi OAuth sign-in. `accounting` distinguishes `application_credits`, `provider_billed` and `subscription`. There is no automatic provider fallback.
+
+The bridge accepts one newline-delimited JSON object per connection. The owner and provider select a catalog. A completion also specifies the exact model, system text, prompt and requested token budget. Pi receives the budget as an instruction, not a hard spending cap. The bridge accepts one finished text response for the selected route or returns an unavailable error. It exposes no general agent commands. The [manual agent import](local-codex-subscription.md) is a separate authoring action.

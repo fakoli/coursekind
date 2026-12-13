@@ -7,6 +7,7 @@ import httpx
 
 from config import Settings
 from exceptions import AIServiceException
+from services import pi_client
 
 
 class ProviderRequestError(AIServiceException):
@@ -39,6 +40,7 @@ class ProviderSnapshot:
     provider: str
     model: str
     api_key: str = field(repr=False)
+    owner_id: str | None = field(default=None, repr=False)
 
 
 class ProviderClient:
@@ -102,6 +104,8 @@ class ProviderClient:
             raise ProviderRequestError("returned invalid data") from None
 
     async def models(self, snapshot: ProviderSnapshot) -> list[str]:
+        if snapshot.provider in pi_client.PLANS:
+            return await pi_client.request(self.settings, snapshot)
         result = []
         params = {}
         for _ in range(20):
@@ -158,6 +162,15 @@ class ProviderClient:
 
     async def complete(self, snapshot, prompt, system_prompt, max_tokens=4096):
         p = snapshot.provider
+        if p in pi_client.PLANS:
+            return await pi_client.request(
+                self.settings,
+                snapshot,
+                model=snapshot.model,
+                prompt=prompt,
+                system=system_prompt or "",
+                max_tokens=max_tokens,
+            )
         if p == "openai":
             path = "/responses"
             payload = {

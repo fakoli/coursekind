@@ -1,6 +1,6 @@
 import { api } from './client';
 
-export type AIProvider = 'anvil' | 'openai' | 'gemini' | 'anthropic' | 'codex_subscription';
+export type AIProvider = 'anvil' | 'openai' | 'gemini' | 'anthropic' | 'codex_subscription' | 'pi_codex' | 'pi_gemini';
 export interface AIPreferenceData {
   provider: AIProvider;
   model: string;
@@ -8,7 +8,8 @@ export interface AIPreferenceData {
   unavailable_reason?: string | null;
   credential_mask: string | null;
   credentials: Partial<Record<AIProvider, {is_configured: boolean; mask: string}>>;
-  accounting: 'application_credits' | 'provider_billed';
+  pi_enabled?: boolean;
+  accounting: 'subscription' | 'application_credits' | 'provider_billed';
   automatic_fallback: false;
 }
 export interface AIConnectionStatus {

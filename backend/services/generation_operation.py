@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from exceptions import ConflictException, InsufficientTokensException, UnauthorizedException
+from services import pi_client
 from services.ai_preferences_service import AIPreferencesService
 from services.ai_provider import ProviderSnapshot
 
@@ -163,6 +164,8 @@ class GenerationOperation:
                     + (
                         "local AI usage"
                         if snapshot.provider == "anvil"
+                        else "Personal Pi subscription"
+                        if snapshot.provider in pi_client.PLANS
                         else "BYOK usage; provider bills user"
                     ),
                     "admin_id": None,

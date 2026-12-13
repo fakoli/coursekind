@@ -1,12 +1,27 @@
 # CourseKind
 
-CourseKind helps independent learners practice a skill they need at work and see what they can still do a week later. Pick a course or turn a goal into a draft, review each lesson and study at your own pace.
+[![Tests](https://github.com/fakoli/coursekind/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fakoli/coursekind/actions/workflows/ci.yml)
+[![Website](https://github.com/fakoli/coursekind/actions/workflows/site.yml/badge.svg?branch=main)](https://fakoli.github.io/coursekind/)
+[![License](https://img.shields.io/badge/license-Apache%202.0-5040dc)](LICENSE)
 
-**Learn** with a worked example and a quiz. **Teach** the idea to an AI student and answer its question. **Return** in seven days to try a new problem and explain the principle from memory. **Measure** application and recall separately, keeping assisted attempts visible.
+**Practice a decision today. Find out what you can still do on your own a week later.**
 
-[Product tour](docs/product/overview.md) · [Documentation](docs/README.md) · [Architecture](docs/architecture.md) · [API contracts](docs/contracts.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Try a lesson](https://fakoli.github.io/coursekind/#try) · [Browse courses](https://fakoli.github.io/coursekind/#courses) · [Sign in by invitation](https://coursekind.sekoudoumbouya.app/) · [Run locally](#run-locally) · [Documentation](docs/README.md)
 
-## Try it locally
+[![CourseKind website showing the learning loop and a link to a sample lesson](docs/coursekind.png)](https://fakoli.github.io/coursekind/)
+
+## What a week looks like
+
+You’re on call. A traffic burst is over, yet the queue is still full. Can you explain why?
+
+1. **Learn** by predicting the backlog, checking a worked example and changing the code.
+2. **Teach** an AI beginner why matching the arrival rate leaves the old backlog in place. Revise your explanation after a follow-up question.
+3. **Return** seven days later for a fresh problem and a recall prompt.
+4. **Measure** application and recall separately. See which attempts used help.
+
+The [starter library](docs/product/overview.md) includes 16 lessons across speech, inference capacity, release decisions, team coordination and operations. Each pairs an engineering case with two ungraded decisions, four review cards, code practice and an interview prompt. Authors can also draft their own courses and share learning paths.
+
+## Run locally
 
 Use Python 3.12, uv and Node.js 22.12+ or 24. From a fresh checkout, start the API in one terminal. The example creates a local SQLite database. Keep both generated keys stable across restarts by saving them once in a private environment file. The Fernet key encrypts external provider credentials. Reuse it to read those settings.
 
@@ -30,6 +45,16 @@ npm run dev
 
 Open [the app](http://localhost:5173), register locally and choose **Engineering interview practice** on the dashboard. The optional starter installer adds five courses with 16 lessons. Manual study works without model credentials. For teach-back, new problems and grading, configure a provider in Settings or supply the server's Anvil router settings. See the [local guide](docs/product/coursekind-local-v1.md) for quotas, drafts and recovery.
 
+## Choose how to use AI
+
+| Route | Who pays for text generation |
+| --- | --- |
+| Anvil Serving | The configured installation uses CourseKind credits. This is the usual default. |
+| OpenAI, Anthropic or Gemini API | Each learner can save their own encrypted key in Settings. Provider usage rates apply. |
+| Codex or Gemini through Pi | One configured owner can use a supported plan on a private host. Other learners cannot select that subscription. |
+
+You can also review and import a lesson draft from your own Claude, Codex or Antigravity app. See [AI setup and billing](docs/local-codex-subscription.md) before sending material to a provider.
+
 ## Host it for a group
 
 On a configured Connect installation, CourseKind admins can [invite learners, check first sign-in and manage access](docs/signup.md#manage-invitations-in-coursekind) from **Admin**.
@@ -38,6 +63,6 @@ Follow [deployment and recovery](docs/operations.md) for Docker Compose, a persi
 
 ## Project
 
-See the [implementation map](docs/implementation.md), [journey catalog](docs/product/journey-catalog.md), [research and measurement plan](docs/product/teach-back.md) and [local v1 release](https://github.com/fakoli/coursekind/releases/tag/v1.0.0). The [local subscription prototype](docs/local-codex-subscription.md) is deferred. Replace old selections explicitly in Settings.
+See the [implementation map](docs/implementation.md), [journey catalog](docs/product/journey-catalog.md), [research and measurement plan](docs/product/teach-back.md) and [local v1 release](https://github.com/fakoli/coursekind/releases/tag/v1.0.0).
 
-[Apache License 2.0](LICENSE)
+[Architecture](docs/architecture.md) · [API contracts](docs/contracts.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache License 2.0](LICENSE)

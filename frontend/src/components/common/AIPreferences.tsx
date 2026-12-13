@@ -21,8 +21,10 @@ function PreferenceForm({prefs,userId}: {prefs:AIPreferenceData;userId?:string})
   const [key,setKey] = useState('');
   const [validatedModels,setValidatedModels] = useState<string[] | null>(null);
   const [message,setMessage] = useState('');
-  const catalog = useQuery({queryKey:['ai-models',userId,provider],queryFn:()=>userSettingsApi.models(provider),retry:false,enabled:provider !== 'codex_subscription'});
-  const models = validatedModels || catalog.data?.models || [];
+  const plan = provider === 'pi_codex' || provider === 'pi_gemini';
+  const unavailablePlan = plan && !prefs.pi_enabled;
+  const catalog = useQuery({queryKey:['ai-models',userId,provider],queryFn:()=>userSettingsApi.models(provider),retry:false,enabled:provider !== 'codex_subscription' && !unavailablePlan});
+  const models = unavailablePlan ? [] : validatedModels || catalog.data?.models || [];
   const credential = prefs.credentials[provider];
   const validate = useMutation({mutationFn:()=>userSettingsApi.validate(provider,key || undefined),
     onSuccess:data=>{setValidatedModels(data.models);setMessage(data.message);},
@@ -36,20 +38,28 @@ function PreferenceForm({prefs,userId}: {prefs:AIPreferenceData;userId?:string})
   const busy = validate.isPending || save.isPending || remove.isPending;
   return <div className="space-y-4">
     {prefs.unavailable_reason && <p role="alert">{prefs.unavailable_reason}</p>}
-    <p className="text-sm text-gray-600">Selected: {prefs.provider} / {prefs.model}. {prefs.is_configured ? 'Credential configured.' : 'Credential not configured.'}</p>
+    <p className="text-sm text-gray-600">Selected: {prefs.provider} / {prefs.model}. {prefs.accounting === 'subscription' && prefs.pi_enabled ? 'Pi checks your sign-in before each request.' : prefs.is_configured ? 'Credential configured.' : 'Credential not configured.'}</p>
     <label className="block text-sm font-medium">Provider
       <select aria-label="Provider" value={provider} disabled={busy} className="block mt-1 border rounded p-2 w-full" onChange={e=>{
         setProvider(e.target.value as AIProvider);setModel('');setKey('');setValidatedModels(null);setMessage('');
       }}>
         {provider === 'codex_subscription' && <option value="codex_subscription" disabled>Codex subscription (retired — choose a provider)</option>}
-        <option value="anvil">Anvil (shared local AI)</option><option value="openai">OpenAI / Codex (API key)</option>
-        <option value="gemini">Google Gemini</option><option value="anthropic">Anthropic Claude</option>
+        {unavailablePlan && <option disabled value={provider}>Pi subscription unavailable — choose a provider</option>}
+        {prefs.pi_enabled && <optgroup label="Your Pi subscriptions">
+          <option value="pi_codex">ChatGPT / Codex via Pi</option>
+          <option value="pi_gemini">Gemini via Pi (Google AI Ultra)</option>
+        </optgroup>}
+        <option value="anvil">Anvil (shared local AI)</option><option value="openai">OpenAI (API key)</option>
+        <option value="gemini">Google Gemini (API key)</option><option value="anthropic">Anthropic Claude (API key)</option>
       </select>
     </label>
-    <p className="text-sm text-gray-600">{provider === 'anvil'
+    <p className="text-sm text-gray-600">{unavailablePlan ? 'This account no longer has Pi access. Select a different provider and save to resume generation.' : provider === 'anvil'
       ? 'Anvil uses application credits to account for shared local AI usage: outlines 10, module content 25, flashcards 8, quiz 10.'
-      : 'Your provider bills your API key. Successful usage is recorded with no application-credit deduction. OpenAI subscription login is not supported.'}</p>
-    {provider !== 'anvil' && provider !== 'codex_subscription' && <div className="space-y-2">
+      : plan
+        ? 'Uses your Pi account and its plan limits. No Anvil credits or API key fallback. Check your plan for additional credit settings.'
+        : 'Your provider bills your own API key. It is encrypted on the server and used only for your account. Saving applies to future AI text requests.'}</p>
+    {provider === 'pi_gemini' && <p className="text-sm text-amber-800">Requires a Google AI Ultra login in Pi. Google may review prompts and responses. Avoid sensitive material.</p>}
+    {!plan && provider !== 'anvil' && provider !== 'codex_subscription' && <div className="space-y-2">
       <p className="text-sm">{credential ? `Saved credential: ${credential.mask}` : 'No saved credential for this provider.'}</p>
       <label className="block text-sm font-medium">API key
         <input aria-label="API key" type="password" autoComplete="off" value={key} disabled={busy}
@@ -59,7 +69,7 @@ function PreferenceForm({prefs,userId}: {prefs:AIPreferenceData;userId?:string})
       <Button variant="secondary" disabled={busy || (!key && !credential)} onClick={()=>validate.mutate()}>Validate credential</Button>
       {credential && <Button variant="secondary" disabled={busy} onClick={()=>remove.mutate()}>Remove saved credential</Button>}
     </div>}
-    {catalog.isPending && provider !== 'codex_subscription' && <p>Loading advertised models…</p>}
+    {catalog.isPending && !unavailablePlan && provider !== 'codex_subscription' && <p>Loading advertised models…</p>}
     {!catalog.isPending && !validatedModels && !catalog.data?.is_available && <p role="status">{catalog.data?.message || 'Model catalog unavailable.'}</p>}
     <label className="block text-sm font-medium">Model
       <select aria-label="Model" value={model} disabled={busy} className="block mt-1 border rounded p-2 w-full" onChange={e=>setModel(e.target.value)}>

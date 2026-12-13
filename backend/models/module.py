@@ -97,6 +97,9 @@ class ModuleUpdate(BaseModel):
 
 
 class Module(ModuleBase):
+    case_questions: list[QuizQuestionData] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     id: str
     course_id: str
     content_markdown: str = ""

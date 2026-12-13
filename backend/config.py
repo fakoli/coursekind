@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     anvil_router_base_url: str | None = None  # e.g. https://fakoli-dark.tail4378d.ts.net/v1
     anvil_router_token: str | None = None
     ai_credentials_key: str | None = None
+    pi_socket: str | None = None
+    pi_owner_id: str | None = None
     anvil_model: str = "llm.primary"
     # Legacy image setting; application image generation is currently unavailable.
     anvil_image_model: str = "gemini-nano-banana"

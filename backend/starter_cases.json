@@ -1,0 +1,450 @@
+{
+  "speech/mix": {
+    "title": "The missing consonant",
+    "brief": "A streaming recognizer drops the first consonant in a noisy room. The early audio stream has value 8 with a gate of 0.25. A steady context stream has value 3 with a gate of 1. The mixer adds their contributions. What observation would justify changing the gate?",
+    "reasoning": "Replay the same clip with the context fixed. The baseline is 8 × 0.25 + 3 = 5. Raising just the audio gate to 0.5 gives 7. That two-unit difference isolates the mixer effect. A louder representation can also amplify a fan or an echo. Compare consonant accuracy and false insertions on held-out noisy clips before changing the default.",
+    "challenge": "Repeat the calculation with a negative audio value. Sketch a four-cell experiment crossing a gate change with a quiet or noisy room. Name a result that would make you roll back.",
+    "checks": [
+      {
+        "question": "A mixer sums gated inputs. A stream reads −6 with gate 0.5. What does it add?",
+        "options": [
+          "3",
+          "−3",
+          "−6"
+        ],
+        "correct_index": 1,
+        "explanation": "A positive gate preserves the sign and halves the magnitude. The stream can reduce the combined signal."
+      },
+      {
+        "question": "An audio gate and microphone both changed. How can you isolate the gate effect?",
+        "options": [
+          "Replay identical audio with each gate",
+          "Use a louder speaker",
+          "Average the two new settings"
+        ],
+        "correct_index": 0,
+        "explanation": "Paired playback holds the input constant. Two simultaneous changes cannot establish which one caused the gain."
+      }
+    ]
+  },
+  "speech/step": {
+    "title": "When a larger update goes backwards",
+    "brief": "An adaptation job should move one weight toward 2. Your toy loss is (w − 2)². Start at 5. Compare a learning rate of 0.25 with 1.2 before you recommend an overnight run.",
+    "reasoning": "The derivative is 2(w − 2), which equals 6 at the starting point. A step of 0.25 × 6 takes the weight to 3.5 and the loss from 9 to 2.25. At 1.2, the new weight is −2.2 and the loss is 17.64. Both updates move in the downhill direction at the start. One travels far enough to end up worse.",
+    "challenge": "Plot the next three steps for rates 0.25, 0.75 and 1. Explain why crossing the optimum once can be fine. Then describe a validation check on unfamiliar speakers.",
+    "checks": [
+      {
+        "question": "For loss (w − 2)², take a gradient descent step from w = 1 at rate 0.25. What is the next weight?",
+        "options": [
+          "0.5",
+          "1",
+          "1.5"
+        ],
+        "correct_index": 2,
+        "explanation": "The slope is −2. Subtracting a negative step adds 0.5 and moves toward 2."
+      },
+      {
+        "question": "For loss (w − 2)², what happens with repeated gradient descent steps at rate 1 from w = 5?",
+        "options": [
+          "The weight alternates between 5 and −1",
+          "It stops at 2",
+          "The loss falls every time"
+        ],
+        "correct_index": 0,
+        "explanation": "Each step reflects the weight across 2. The distance and squared loss stay fixed even as the slope changes sign."
+      }
+    ]
+  },
+  "speech/conflict": {
+    "title": "The average that hid a dialect",
+    "brief": "One shared parameter receives gradients of +4 from four clips and −1 from sixteen clips. The dashboard reports a stable mean. Your colleague thinks training is finished. Which evidence do you ask for?",
+    "reasoning": "The sum is 4 × 4 − 16 × 1 = 0. The mean absolute gradient is 32 / 20 = 1.6. Those figures describe a stationary aggregate with substantial disagreement. Giving the two groups equal weight produces a gradient of 1.5 and changes whose errors count. That decision needs a target population and per-group evaluation.",
+    "challenge": "Compute the direction after duplicating the first group once. Design a table of clip counts and error rates that distinguishes a sampling change from an improvement within each group.",
+    "checks": [
+      {
+        "question": "Two groups have mean gradients +9 and −3. Which mixture gives a zero mean?",
+        "options": [
+          "Half each",
+          "One quarter from the first",
+          "Three quarters from the first"
+        ],
+        "correct_index": 1,
+        "explanation": "The smaller group contributes 2.25 and the larger contributes −2.25. Means must be weighted by their counts."
+      },
+      {
+        "question": "What evidence distinguishes cancellation from uniformly small gradients?",
+        "options": [
+          "Another global average",
+          "A longer run time",
+          "Per-group gradients and losses"
+        ],
+        "correct_index": 2,
+        "explanation": "Opposite signs and sustained group errors explain a flat aggregate that would otherwise look like convergence."
+      }
+    ]
+  },
+  "speech/frame": {
+    "title": "Where the first sound went",
+    "brief": "A demo creates 20 ms frames. The player waits for four complete frames. The first frame is ready 90 ms after the request and subsequent frames arrive every 15 ms. The audio device adds 12 ms. Can you promise first sound in 140 ms?",
+    "reasoning": "Frame four is ready at 90 + 3 × 15 = 135 ms. Output begins at 147 ms. Counting four intervals after frame one would add a fictitious gap. Four frames contain 80 ms of sound even though their production spans 45 ms after the first frame. Reducing the buffer can improve startup but leaves less protection against an arrival stall.",
+    "challenge": "Compare two- and four-frame policies with a 65 ms pause immediately after playback starts. Give the first audible timestamp, time buffered and risk of silence for each.",
+    "checks": [
+      {
+        "question": "The first frame takes 90 ms. More frames arrive every 15 ms. Playback buffers three frames and adds 12 ms of device delay. When is first sound?",
+        "options": [
+          "132 ms",
+          "147 ms",
+          "162 ms"
+        ],
+        "correct_index": 0,
+        "explanation": "Frame three needs two extra intervals after 90 ms. Add the 12 ms device delay to 120 ms."
+      },
+      {
+        "question": "Each audio frame plays for 20 ms but arrives every 25 ms indefinitely. What happens to a finite playback buffer?",
+        "options": [
+          "A larger initial buffer fixes throughput",
+          "Every finite buffer eventually empties",
+          "Playback speeds up"
+        ],
+        "correct_index": 1,
+        "explanation": "The player consumes sound faster than the producer supplies it. Extra buffering delays the gap but cannot remove it."
+      }
+    ]
+  },
+  "serving/latency": {
+    "title": "A fast GPU and a slow reply",
+    "brief": "A request enters the edge at 0 ms, reaches a worker queue at 18 ms, starts execution at 208 ms, emits a token at 258 ms and reaches the browser at 280 ms. You can halve execution time or remove 80 ms of waiting.",
+    "reasoning": "Draw a timeline on one clock. The queue accounts for 190 ms, execution for 50 ms and the two transit segments for 40 ms. Halving execution saves 25 ms. Cutting the queue delay wins 80 ms on this trace. Faster execution can also reduce future queues, so replay the same arrival pattern before extrapolating to a fleet.",
+    "challenge": "Write the four intervals in the practice editor and check that they sum to the end-to-end time. Repeat for one idle request and one burst. Explain what you can infer from only two samples.",
+    "checks": [
+      {
+        "question": "A 280 ms request spends 50 ms in execution. What is the new total if only execution time is halved?",
+        "options": [
+          "140 ms",
+          "230 ms",
+          "255 ms"
+        ],
+        "correct_index": 2,
+        "explanation": "Only 25 ms disappear from the 280 ms total. The other intervals still occur."
+      },
+      {
+        "question": "First-token latency rises with load. What comparison would support a queueing diagnosis?",
+        "options": [
+          "Two unrelated daily averages",
+          "Matched traces split by load",
+          "Only peak device utilization"
+        ],
+        "correct_index": 1,
+        "explanation": "Comparable request sizes and stage timestamps let you see whether waiting grows under load."
+      }
+    ]
+  },
+  "serving/backlog": {
+    "title": "The burst ends, the queue stays",
+    "brief": "A worker completes 30 jobs per second. Traffic jumps from 20 to 42 jobs per second for 15 seconds, then falls to 24. You start with no backlog. The on-call engineer wants to know when latency will recover.",
+    "reasoning": "During the burst the backlog rises by 12 jobs per second, reaching 180. Afterwards, 24 of the 30 completion slots are consumed by new jobs. Only six slots per second drain old work, so recovery takes 30 seconds. Dividing by 30 predicts six seconds because it silently assumes arrivals stop.",
+    "challenge": "Model one-second intervals in the practice editor. Clamp the queue at zero. Compare a five-second capacity boost during the burst with the same boost after it. Report peak backlog and recovery time.",
+    "checks": [
+      {
+        "question": "A queue holds 180 jobs. Arrivals and completions both stay at 30 per second. What happens to the backlog?",
+        "options": [
+          "The backlog remains at 180",
+          "It clears in six seconds",
+          "It doubles immediately"
+        ],
+        "correct_index": 0,
+        "explanation": "With equal input and output rates, the queue neither grows nor drains in this deterministic model."
+      },
+      {
+        "question": "What steady capacity clears 180 jobs in 15 seconds while 24 arrive each second?",
+        "options": [
+          "12 per second",
+          "30 per second",
+          "36 per second"
+        ],
+        "correct_index": 2,
+        "explanation": "The worker must serve current arrivals and another 180 / 15 = 12 jobs per second."
+      }
+    ]
+  },
+  "serving/bottleneck": {
+    "title": "Buy the next worker",
+    "brief": "Two prefill workers each handle 18 requests per second. Three decode workers each handle 10. Every request needs both stages. At a steady 34 arrivals per second you can fund one more worker. Which kind?",
+    "reasoning": "Prefill capacity is 36 requests per second and decode capacity is 30. Decode accumulates four per second. Buying another decode worker raises its capacity to 40, leaving prefill as the new limit at 36. That gives two requests per second of headroom at this workload. Long answers can reduce effective decode throughput.",
+    "challenge": "Double the average answer length and assume each decode worker now completes five requests per second. Propose a new placement, a load test and an alert for a bottleneck shift.",
+    "checks": [
+      {
+        "question": "Each request needs prefill and decode. Prefill handles 36 requests/s and decode handles 30. What does extra prefill capacity do to the pipeline limit?",
+        "options": [
+          "Raises it to 54",
+          "Leaves it at 30",
+          "Raises it to 36"
+        ],
+        "correct_index": 1,
+        "explanation": "Decode still caps completed requests at 30 per second. Spare upstream work can accumulate between stages."
+      },
+      {
+        "question": "Two prefill workers each handle 18 requests/s. Decode handles 40 in total. What fraction of prefill capacity do 34 requests/s consume?",
+        "options": [
+          "85%",
+          "About 63%",
+          "About 94%"
+        ],
+        "correct_index": 2,
+        "explanation": "The prefill stage still has 36 slots. The ratio 34 / 36 is about 0.944, so bursts can still queue."
+      }
+    ]
+  },
+  "evaluation/heldout": {
+    "title": "A benchmark you have already seen",
+    "brief": "Two prompt variants run against 100 tasks. The team inspects every failure, tunes a rubric and reruns the same set until one model reaches 94 successes. A fresh set of 50 tasks produces 39 successes. Which number belongs in the release note?",
+    "reasoning": "The original set guided development. Treat 94% as a development result. The new set gives 39 / 50 = 78%, with each example worth two percentage points. Publish the task mix, scoring rules and denominator. A difference between sets could reflect a harder mix or random variation as well as tuning to the first set.",
+    "challenge": "Design three splits for a support assistant. Group related tickets before splitting. Specify who sees each set and what happens to the final set once its failures influence a revision.",
+    "checks": [
+      {
+        "question": "A fresh evaluation improves from 39 to 41 passes out of 50. What is the absolute gain?",
+        "options": [
+          "2 percentage points",
+          "4 percentage points",
+          "5 percentage points"
+        ],
+        "correct_index": 1,
+        "explanation": "Each task is one fiftieth of the sample. Two additional passes change the proportion by 0.04."
+      },
+      {
+        "question": "When separating training and evaluation data, why put paraphrases of one ticket in the same split?",
+        "options": [
+          "To keep near duplicates out of evaluation",
+          "To maximize the reported score",
+          "To guarantee the population mix"
+        ],
+        "correct_index": 0,
+        "explanation": "Familiar wording and answers can make a held-out example much easier. Grouping reduces that overlap."
+      }
+    ]
+  },
+  "evaluation/mix": {
+    "title": "The winner changes at the boundary",
+    "brief": "Candidate A succeeds on 96% of short requests and 60% of long ones. Candidate B scores 90% and 78%. Four out of five benchmark requests are short. Half the requests in production are short. Would you ship the benchmark winner?",
+    "reasoning": "At an 80% short mix, A scores 88.8% and B scores 87.6%. With an even mix those values become 78% and 84%. Solve 60 + 36p = 78 + 12p for the short fraction p. The crossover is 0.75. A headline win disappears as the short fraction drops below three quarters.",
+    "challenge": "Build a table in ten-point increments from all long to all short. Recommend a route if the short share ranges from 65% to 85%. Include one reason a segment-specific route might be costly.",
+    "checks": [
+      {
+        "question": "A succeeds on 96% of short requests and 60% of long ones. B scores 90% and 78% respectively. If 60% of requests are short, which candidate leads and by how much?",
+        "options": [
+          "A by 6 points",
+          "They tie",
+          "B by 3.6 points"
+        ],
+        "correct_index": 2,
+        "explanation": "A reaches 81.6% and B reaches 85.2%. Multiply each segment result by its own share."
+      },
+      {
+        "question": "When reweighting short and long request success rates for a new traffic mix, what would invalidate the forecast?",
+        "options": [
+          "A different chart color",
+          "Long prompts become harder within their segment",
+          "A larger random sample of the same mix"
+        ],
+        "correct_index": 1,
+        "explanation": "Reweighting assumes rates inside each group remain representative. New difficulty changes the rates themselves."
+      }
+    ]
+  },
+  "evaluation/canary": {
+    "title": "A rollout with uneven traffic",
+    "brief": "The reference pool records 90 errors in 9,000 requests. The canary records 24 errors in 1,000 requests. Before launch you agreed to halt expansion if the error rate rose by more than one percentage point after at least 1,000 canary requests.",
+    "reasoning": "The reference rate is 1% and the canary rate is 2.4%. The difference is 1.4 percentage points, which crosses the agreed guardrail. Comparing 24 with 90 would reverse the decision. Pause expansion and inspect the affected segments. A stopping rule protects users while investigation establishes the cause.",
+    "challenge": "Draft a rollout note specifying the observation window, minimum volume, threshold, who can pause and the check for recovery. Include a separate immediate stop for a severe failure.",
+    "checks": [
+      {
+        "question": "Halt rollout if errors exceed the 1% baseline by more than one percentage point after at least 1,000 requests. What happens at 20 errors in 1,000 requests?",
+        "options": [
+          "The threshold is met but not exceeded",
+          "Pause because 20 is greater than 1",
+          "The rate is lower than reference"
+        ],
+        "correct_index": 0,
+        "explanation": "The increase is exactly one percentage point. A strict greater-than rule leaves equality outside the trigger."
+      },
+      {
+        "question": "The canary receives mostly long jobs. Which follow-up best tests a model regression?",
+        "options": [
+          "Ignore the reference group",
+          "Compare raw error counts",
+          "Compare matched job groups across pools"
+        ],
+        "correct_index": 2,
+        "explanation": "Matching similar workloads helps separate a change in routing from a change in model performance."
+      }
+    ]
+  },
+  "coordination/ownership": {
+    "title": "Two green branches, one broken contract",
+    "brief": "The enrollment team changes a course identifier from a number to a string in the API. The reporting team adds a consumer that casts the field to an integer. Their branches change different files and both pass unit tests. What can still go wrong?",
+    "reasoning": "List producers and consumers alongside the files they edit. The common resource is the meaning of the identifier. A numeric-looking fixture can mask the problem. Agree on an opaque string, publish an example such as course-a7, and run that fixture through both sides. Assign one owner to approve the transition.",
+    "challenge": "Draw a compatibility matrix for old and new producers and consumers. Choose a deployment order that works while both versions are live. State which test lets you remove compatibility code.",
+    "checks": [
+      {
+        "question": "A course ID is changing from an integer to a string that can contain letters. Which fixture tests the change most directly?",
+        "options": [
+          "42",
+          "course-a7",
+          "An empty response"
+        ],
+        "correct_index": 1,
+        "explanation": "A valid nonnumeric identifier exposes the integer assumption that a numeric fixture can hide."
+      },
+      {
+        "question": "An old consumer accepts only integers. A producer will emit alphanumeric IDs. Which release goes first?",
+        "options": [
+          "A consumer that accepts both forms",
+          "A producer that emits only new identifiers",
+          "Both at an uncoordinated time"
+        ],
+        "correct_index": 0,
+        "explanation": "A compatible reader can handle the current producer while the rollout proceeds and can later read the new form."
+      }
+    ]
+  },
+  "coordination/critical": {
+    "title": "The review queue is part of the plan",
+    "brief": "An interface takes two days to agree on. Client work then needs four days and service work needs six. One integration test needs both and takes two days. The reviewer is unavailable until day eleven. When can a one-day review finish?",
+    "reasoning": "Measure elapsed time from day zero. Client and service finish at days six and eight. Integration finishes at ten. Review begins at max(10, 11) and ends at twelve. Cutting service time by one day moves integration earlier but leaves the reviewer constraint unchanged. The schedule depends on a resource calendar as well as task dependencies.",
+    "challenge": "Compare a backup reviewer available on day nine with one extra developer who cuts service time in half. Sketch the finish time for each choice, then combine both and explain the interaction.",
+    "checks": [
+      {
+        "question": "Two days of design precede parallel client (4 days) and service (6 days) work. Integration takes 2 days after both finish. A reviewer is ready on day nine. When does a one-day review finish?",
+        "options": [
+          "Day nine",
+          "Day ten",
+          "Day eleven"
+        ],
+        "correct_index": 2,
+        "explanation": "Integration ends at day ten and the one-day review can begin immediately."
+      },
+      {
+        "question": "Client and service work start together and need four and six days respectively. Integration needs both. How much can client work slip without delaying integration?",
+        "options": [
+          "One day",
+          "Two days",
+          "Four days"
+        ],
+        "correct_index": 1,
+        "explanation": "The client finishes at six while service ends at eight. The difference is two days of slack."
+      }
+    ]
+  },
+  "coordination/handoff": {
+    "title": "Can the next shift make the call?",
+    "brief": "A release note says all checks passed. The build was rebuilt after the tests, the deployment target is ambiguous, and nobody recorded a rollback owner. A second team has ten minutes to decide whether to deploy.",
+    "reasoning": "Separate the claim from the evidence. Match the tested artifact digest to the candidate, identify the environment and record the expected change in a measurable signal. A matching source commit alone cannot prove that two builds have identical dependencies. Pause until the exact artifact has evidence and someone owns recovery.",
+    "challenge": "Write a five-line handoff covering artifact, scope, verification, stopping rule and recovery owner. Exchange it with a colleague and ask them to describe the next action without extra context.",
+    "checks": [
+      {
+        "question": "Which evidence binds a test result to the candidate most directly?",
+        "options": [
+          "A matching immutable artifact digest",
+          "A matching branch name",
+          "A recent chat message"
+        ],
+        "correct_index": 0,
+        "explanation": "A branch can move and a rebuild can differ. Compare the tested and deployed artifacts using their recorded digests."
+      },
+      {
+        "question": "The rollback owner is available but the procedure was never rehearsed. What is missing?",
+        "options": [
+          "A longer summary",
+          "More approval emojis",
+          "Evidence that recovery works"
+        ],
+        "correct_index": 2,
+        "explanation": "Naming a person assigns responsibility. Rehearsal establishes whether the procedure can meet the recovery goal."
+      }
+    ]
+  },
+  "reliability/identity": {
+    "title": "The invitation that looked complete",
+    "brief": "A learner receives a setup email and creates a password. The dashboard still shows a pending invitation. A teammate proposes marking every successful email request as accepted. What would the metric mean after that change?",
+    "reasoning": "Separate five events on a timeline. The sender accepts a request, the mailbox receives it, the learner sets a password, the service checks access, and the app confirms a signed-in visit. Only the last event demonstrates that the learner reached the app. A mail retry can otherwise count a person twice without a single visit.",
+    "challenge": "Create a synthetic timeline for three learners. One never opens mail, one completes setup and one reaches a lesson. Report delivery, acceptance and lesson participation separately, with explicit denominators.",
+    "checks": [
+      {
+        "question": "Acceptance means first sign-in. Ten invitations were sent, eight arrived and six learners signed in. What share of invitees accepted?",
+        "options": [
+          "80%",
+          "60%",
+          "75%"
+        ],
+        "correct_index": 1,
+        "explanation": "The denominator is all ten invitees. Six divided by eight would answer a different question about delivered invitations."
+      },
+      {
+        "question": "A learner returns three times. Which value should stay unchanged?",
+        "options": [
+          "Last activity",
+          "Total visits",
+          "First successful sign-in time"
+        ],
+        "correct_index": 2,
+        "explanation": "The first visit is a milestone. Recording later activity separately preserves a stable acceptance measure."
+      }
+    ]
+  },
+  "reliability/budget": {
+    "title": "Spend the last minutes carefully",
+    "brief": "A 30-day service objective allows 99.95% availability by time. Two disjoint outages lasted eight and nine minutes. A migration is expected to cause five minutes of unavailability. All downtime counts. Can you fit it in the window?",
+    "reasoning": "The window contains 43,200 minutes. Multiplying by 0.0005 gives 21.6 minutes of allowed downtime. Subtracting 17 leaves 4.6. The migration would exceed the budget by 0.4 minutes, or 24 seconds. This estimate depends on a time-based objective. A request-based target needs traffic counts instead.",
+    "challenge": "Recalculate if the incidents overlap by two minutes. Then model a migration with a one-minute interruption and four minutes of degraded latency. Explain which additional objective would capture the degradation.",
+    "checks": [
+      {
+        "question": "A 30-day window requires 99.95% uptime. Outages of eight and nine minutes overlap by two minutes. How much downtime budget remains?",
+        "options": [
+          "6.6 minutes",
+          "2.6 minutes",
+          "4.6 minutes"
+        ],
+        "correct_index": 0,
+        "explanation": "The union of unavailable time is 8 + 9 − 2 = 15 minutes. The remaining budget is 21.6 − 15."
+      },
+      {
+        "question": "What can a time-based target miss?",
+        "options": [
+          "Whether a clock has minutes",
+          "How many users were affected during a peak",
+          "How long an outage lasted"
+        ],
+        "correct_index": 1,
+        "explanation": "One busy minute and one idle minute have equal weight even if they affect very different numbers of requests."
+      }
+    ]
+  },
+  "reliability/restore": {
+    "title": "The restore finished before recovery did",
+    "brief": "A service fails at 14:00. The last verified recoverable write is from 13:48. The restore command finishes at 14:12, consistency checks end at 14:19 and traffic resumes at 14:23. The targets are 20 minutes to recover and 15 minutes of tolerable data loss.",
+    "reasoning": "Measure from failure to usable service. The recovery duration is 23 minutes, three over target. The potential data gap is 12 minutes, three within target. A dashboard measuring only command runtime would declare success too early. Before declaring recovery, verify a representative read and write and confirm that essential dependencies respond.",
+    "challenge": "Plan a rehearsal that cuts four minutes from recovery without skipping data checks. Assign a timestamp to each milestone and name the evidence needed before reopening traffic.",
+    "checks": [
+      {
+        "question": "A service fails at 14:00 and resumes at 14:23. Recovery and data-loss limits are 20 and 15 minutes respectively. What changes if the restore point improves from 13:48 to 13:57?",
+        "options": [
+          "Both targets are now met",
+          "Recovery time falls to three minutes",
+          "Potential loss drops to three minutes"
+        ],
+        "correct_index": 2,
+        "explanation": "A fresher restore point reduces the possible loss. The elapsed outage is still 23 minutes."
+      },
+      {
+        "question": "Why perform an application-level read after restoring a database?",
+        "options": [
+          "To confirm users can retrieve expected state",
+          "To change the original recovery point",
+          "To remove the need for backups"
+        ],
+        "correct_index": 0,
+        "explanation": "A successful database operation alone does not demonstrate that the application can serve the recovered data."
+      }
+    ]
+  }
+}

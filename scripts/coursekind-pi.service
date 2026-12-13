@@ -1,0 +1,28 @@
+[Unit]
+Description=Private CourseKind subscription inference
+After=network-online.target
+
+[Service]
+# Set User in a host drop-in to the person who signed in to Pi.
+User=nobody
+Group=10001
+EnvironmentFile=/etc/coursekind/pi.env
+RuntimeDirectory=coursekind-pi
+RuntimeDirectoryMode=0710
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /opt/coursekind/pi_bridge.py
+Restart=on-failure
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Grant write access to the Pi agent directory in the same host drop-in.
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LimitCORE=0
+MemoryMax=2G
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

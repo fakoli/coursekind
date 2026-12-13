@@ -4,7 +4,7 @@ A platform engineer preparing for an interview can read a benchmark and recogniz
 
 ## Choose a starting point
 
-Select **Engineering interview practice** on the dashboard. The examples use illustrative numbers. Each lesson includes a prediction, worked example, JavaScript exercise, interview prompt, flashcards and a quiz. Follow the reading link to explore the original argument or lab.
+Try the [queue simulation](https://fakoli.github.io/coursekind/#try) without an account. Predictions stay in the browser. For saved progress, open CourseKind. Select **Engineering interview practice** on the dashboard. The examples use illustrative numbers. Each lesson includes a prediction, worked example, JavaScript exercise, interview prompt, four flashcards and a graded quiz. Each case study adds a worked decision and two independent practice questions. Choose an answer to see its rationale. These rehearsals never count toward the quiz or the seven-day check. Follow the reading link to explore the original argument or lab.
 
 | Course | Lessons | Decision to rehearse |
 | --- | ---: | --- |

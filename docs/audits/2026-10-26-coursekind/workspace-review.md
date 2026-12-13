@@ -23,7 +23,7 @@
 #### Minor (Nice to Have)
 
 - **CK-T1-02 / P3 — The frontend fake does not enforce version preconditions.** `frontend/src/test/workspaceApi.tsx:80` accepts PUTs regardless of `expected_version`, unless the global `stale` switch is manually set. Consequently normal lifecycle tests can pass with requests the real backend rejects, hiding CK-T1-01. Make the fake compare its stored version with the request's expected version; keep explicit injected error switches for outage tests.
-- **CK-T1-03 / P3 — Reported build output is not pristine.** `.superpowers/sdd/2026-10-26-coursekind-product/task-1-report.md:39` reports the existing Vite large-chunk warning. This is acknowledged pre-existing build noise, not a new Task 1 blocker; retain it as a known validation limitation rather than claiming warning-free output.
+- **CK-T1-03 / P3 — Reported build output is not pristine.** The original review notes report the existing Vite large-chunk warning. This is acknowledged pre-existing build noise, not a new Task 1 blocker; retain it as a known validation limitation rather than claiming warning-free output.
 
 ### Assessment
 
