@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr
 
-Provider = Literal["anvil", "openai", "gemini", "anthropic"]
+Provider = Literal["anvil", "openai", "gemini", "anthropic", "pi_codex", "pi_gemini"]
 
 
 class AIPreferencesUpdate(BaseModel):
