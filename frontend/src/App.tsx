@@ -94,7 +94,6 @@ function Layout() {
                 <span className="font-bold text-gray-900">Coursekind</span>
               </Link>
             </div>
-            <button className="lg:hidden text-sm font-medium text-gray-700 p-3" onClick={logout}>Logout</button>
             <div className="hidden lg:flex lg:items-center lg:gap-1">
               {navItems.map(({ to, icon: Icon, label }) => (
                 <Link

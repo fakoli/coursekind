@@ -143,3 +143,59 @@ def test_preview_rejection_leaves_no_invitation(call, monkeypatch):
     )
     assert status == 409 and "private" not in detail
     assert call(op="list", assertion=signed(broker.BASE, role="admin")) == (200, [])
+
+
+def test_preparation_retry(call, monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    path = tmp_path / "deployment.json"
+    monkeypatch.setattr(broker.connect, "DEPLOYMENT", path)
+    manager = Mock()
+    monkeypatch.setattr(broker.connect, "_request", manager)
+    monkeypatch.setattr(broker, "identify", lambda *args: "student")
+
+    def invite():
+        return call(
+            op="invite",
+            assertion=signed(broker.BASE, "POST", role="admin"),
+            body={"email": "student@example.org"},
+        )
+
+    assert invite()[0] == 409
+    path.write_text('{"authelia":{}}')
+    assert invite()[0] == 409
+    manager.assert_not_called()
+    path.write_text('{"authelia":{"smtp":{"sender":"test"}}}')
+    assert invite()[0] == 201
+    assert [c.args[-1] for c in manager.call_args_list] == [False, True]
+
+
+def test_after_yield_failure_remains_uncertain(call, monkeypatch, tmp_path):
+    path = tmp_path / "deployment.json"
+    path.write_text('{"authelia":{"smtp":{"sender":"test"}}}')
+    monkeypatch.setattr(broker.connect, "DEPLOYMENT", path)
+
+    from contextlib import contextmanager
+
+    original = broker.connect.tempfile.NamedTemporaryFile
+
+    @contextmanager
+    def cleanup_failure(**kwargs):
+        with original(**kwargs) as handle:
+            yield handle
+        raise OSError("cleanup failed")
+
+    monkeypatch.setattr(broker.connect.tempfile, "NamedTemporaryFile", cleanup_failure)
+    monkeypatch.setattr(broker.connect, "_request", lambda *args: None)
+    monkeypatch.setattr(broker, "identify", lambda *args: "student")
+    assert (
+        call(
+            op="invite",
+            assertion=signed(broker.BASE, "POST", role="admin"),
+            body={"email": "student@example.org"},
+        )[0]
+        == 502
+    )
+    assert (
+        call(op="list", assertion=signed(broker.BASE, role="admin"))[1][0]["state"] == "uncertain"
+    )

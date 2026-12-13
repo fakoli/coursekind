@@ -26,6 +26,7 @@ class PreviewRejected(InvitationError):
 def _learner_manifest():
     # Connect normally provisions memory banks and keys as a side effect of creation.
     # Use a fresh private snapshot for just this operation. Never edit live config.
+    prepared = False
     try:
         data = json.loads(DEPLOYMENT.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not data.get("authelia", {}).get("smtp"):
@@ -40,9 +41,12 @@ def _learner_manifest():
         ) as snapshot:
             json.dump(data, snapshot)
             snapshot.flush()
+            prepared = True
             yield snapshot.name
     except (ValueError, AttributeError, OSError):
-        raise InvitationError(
+        # Before yield no command ran. Cleanup after yield may follow a real write.
+        error = InvitationError if prepared else PreviewRejected
+        raise error(
             "Cannot prepare or remove private Connect configuration. Inspect host state."
         ) from None
 
