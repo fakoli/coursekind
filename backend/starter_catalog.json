@@ -1,0 +1,420 @@
+[
+  {
+    "slug": "speech",
+    "title": "Speech Lab companion",
+    "description": "Follow a spoken answer through mixing, adaptation and timing. Bring a concrete debugging story to a voice AI interview.",
+    "topic": "Speech",
+    "source": "https://sekoudoumbouya.com/learning-guides/speech-lab/",
+    "difficulty": "beginner",
+    "lessons": [
+      {
+        "slug": "mix",
+        "title": "Change one stream at a time",
+        "objective": "Predict a gated sum.",
+        "predict": "If a stream has a large value but its gate is closed, how much reaches the mixer?",
+        "example": "Open The four streams in Speech Lab. For a single coordinate, multiply each value by its gate and add. Values 4 and 8 with gates 0.5 and 0.25 contribute 2 each. This small example isolates one coordinate of a larger representation.",
+        "exercise": "Predict the total, then print the weighted sum. In the lab, move just one gate and describe the difference.",
+        "setup": "const x = [6, 4, 8, 2], g = [0.5, 0, 0.25, 1];\n// Print your result here.",
+        "solution": "const x = [6, 4, 8, 2], g = [0.5, 0, 0.25, 1];\nconsole.log(x.reduce((s, v, i) => s + v*g[i], 0));",
+        "output": "7",
+        "prompt": "What does a zero gate do?",
+        "principle": "Removes that stream’s contribution to this sum.",
+        "question": "A coordinate is 12 and its gate is 0.25. What does it contribute?",
+        "answer": "3",
+        "alternatives": [
+          "12",
+          "48"
+        ],
+        "explanation": "Scale the coordinate by the gate. The contributions are added afterward.",
+        "review": "A mixer has values 8 and 3 with gates 0.5 and 1. What is its sum?",
+        "review_answer": "4 plus 3 gives 7.",
+        "interview": "Explain how to isolate the contribution of one input without changing the others."
+      },
+      {
+        "slug": "step",
+        "title": "Trace a training update",
+        "objective": "Compute a gradient descent step.",
+        "predict": "Does a positive gradient tell you to increase a weight to reduce loss?",
+        "example": "In One weight, freeze the other parameters. A local approximation with positive slope means increasing the weight raises loss. Starting at 2 with gradient 3 and learning rate 0.1 gives 2 minus 0.3, or 1.7. A large step can overshoot.",
+        "exercise": "Print the updated weight. Double the learning rate in the lab and describe what changed.",
+        "setup": "const weight = 3, rate = 0.25, gradient = -2;\n// Print your result here.",
+        "solution": "const weight = 3, rate = 0.25, gradient = -2;\nconsole.log(weight - rate * gradient);",
+        "output": "3.5",
+        "prompt": "What sets step size?",
+        "principle": "The learning rate times the gradient magnitude.",
+        "question": "Weight 4, rate 0.5, gradient 2. Where does one descent step land?",
+        "answer": "3",
+        "alternatives": [
+          "5",
+          "2"
+        ],
+        "explanation": "Subtract the rate times the gradient from the current weight.",
+        "review": "How does a weight of 1 move with gradient −4 and rate 0.25?",
+        "review_answer": "It rises to 2 because the update subtracts a negative number.",
+        "interview": "Describe the difference between a step in the right direction and a stable learning rate."
+      },
+      {
+        "slug": "conflict",
+        "title": "When two sounds disagree",
+        "objective": "Explain a cancelling gradient.",
+        "predict": "Can a training update be zero while both examples still sound wrong?",
+        "example": "In Opposing gradients, two examples share a weight. Gradients +6 and −6 have mean zero. The shared parameter cannot move in two directions at once. In Two weights, observe what changes when timing provides another input.",
+        "exercise": "Print the mean gradient. Then change the second value to −2 and predict the sign.",
+        "setup": "const gradients = [8, -8];\n// Print your result here.",
+        "solution": "const gradients = [8, -8];\nconsole.log(gradients.reduce((s,x)=>s+x,0)/gradients.length);",
+        "output": "0",
+        "prompt": "What does zero mean gradient establish?",
+        "principle": "The net update vanishes. Individual errors can remain large.",
+        "question": "Gradients +5 and −5 cancel. What can you conclude?",
+        "answer": "The mean is zero",
+        "alternatives": [
+          "Both examples are correct",
+          "The data is unusable"
+        ],
+        "explanation": "Averages hide opposing contributions. Inspect per-example gradients before diagnosing convergence.",
+        "review": "Two gradients are −3 and +7. What is their mean?",
+        "review_answer": "Their sum is 4 and their mean is 2.",
+        "interview": "Explain how you would distinguish conflicting training examples from convergence."
+      },
+      {
+        "slug": "frame",
+        "title": "Budget the first audible frame",
+        "objective": "Separate frame count from choices inside a frame.",
+        "predict": "Does doubling the choices inside a frame double the duration?",
+        "example": "In Inside one frame, the demonstration freezes an 80 ms segment with sixteen choices. Multiple decisions can describe the same time interval. Five successive 80 ms segments cover 400 ms. Delivery also includes model and buffering time.",
+        "exercise": "Print the duration in milliseconds of the successive frames. Listen to the frame and compare the continuous example.",
+        "setup": "const frames = 12, millisecondsPerFrame = 80;\n// Print your result here.",
+        "solution": "const frames = 12, millisecondsPerFrame = 80;\nconsole.log(frames * millisecondsPerFrame);",
+        "output": "960",
+        "prompt": "What determines clip duration in this model?",
+        "principle": "Sequential frame count multiplied by time per frame.",
+        "question": "Three successive 80 ms frames each have sixteen choices. How long is the clip?",
+        "answer": "240 ms",
+        "alternatives": [
+          "3,840 ms",
+          "80 ms"
+        ],
+        "explanation": "Only the successive frames advance this clock. Parallel descriptions do not multiply elapsed time.",
+        "review": "How many 80 ms frames fit exactly in 1.6 seconds?",
+        "review_answer": "1,600 divided by 80 gives 20 frames.",
+        "interview": "Describe the timestamps you would collect to diagnose a slow first sound."
+      }
+    ]
+  },
+  {
+    "slug": "serving",
+    "title": "Inference capacity planning",
+    "description": "Use latency budgets, queue growth and measured traffic to defend an inference design.",
+    "topic": "AI systems",
+    "source": "https://sekoudoumbouya.com/blog/benchmarking-1p1d-across-four-serving-stacks/",
+    "difficulty": "intermediate",
+    "lessons": [
+      {
+        "slug": "latency",
+        "title": "Explain a slow first token",
+        "objective": "Separate queueing from model time.",
+        "predict": "Which delay can grow while model speed stays flat?",
+        "example": "For one trace, arrival at 0 ms, admission at 90 ms and first token at 150 ms imply 90 ms waiting and 60 ms after admission. Do this per request. Adding separately measured percentiles can combine different requests.",
+        "exercise": "Print the queue delay for this trace. Name the time interval you would measure next.",
+        "setup": "const arrival = 35, admitted = 175, firstToken = 240;\n// Print your result here.",
+        "solution": "const arrival = 35, admitted = 175, firstToken = 240;\nconsole.log(admitted-arrival);",
+        "output": "140",
+        "prompt": "Where does queue time end?",
+        "principle": "When the scheduler admits the request.",
+        "question": "A request arrives at 20 ms and starts service at 85 ms. What did it spend in queue?",
+        "answer": "65 ms",
+        "alternatives": [
+          "85 ms",
+          "105 ms"
+        ],
+        "explanation": "Use the difference between admission and arrival on the same clock.",
+        "review": "A trace starts at 10 ms and waits until 155 ms. What is the wait?",
+        "review_answer": "145 ms.",
+        "interview": "Explain why optimizing decode throughput might leave time to first token unchanged."
+      },
+      {
+        "slug": "backlog",
+        "title": "Predict a saturated queue",
+        "objective": "Calculate backlog during a traffic burst.",
+        "predict": "What happens if arrivals exceed completions for just ten seconds?",
+        "example": "At 14 arrivals per second and 10 completions per second, a busy queue grows by four per second. After ten seconds there are 40 additional requests. Assume no drops and enough work to keep the server busy.",
+        "exercise": "Print the final outstanding count, including work already waiting.",
+        "setup": "const queued = 12, arrivals = 19, completed = 16, seconds = 20;\n// Print your result here.",
+        "solution": "const queued = 12, arrivals = 19, completed = 16, seconds = 20;\nconsole.log(queued + (arrivals-completed)*seconds);",
+        "output": "72",
+        "prompt": "What drives backlog growth?",
+        "principle": "The positive gap between admitted and completed work.",
+        "question": "An empty queue receives 30 requests per second and completes 25 per second for 6 seconds. How many remain?",
+        "answer": "30",
+        "alternatives": [
+          "5",
+          "150"
+        ],
+        "explanation": "Five outstanding requests accumulate every second for six seconds.",
+        "review": "What happens to a backlog of 30 at 10 arrivals and 15 completions per second for four seconds?",
+        "review_answer": "It falls to 10.",
+        "interview": "Name a signal you would use to shed load before a latency target is breached."
+      },
+      {
+        "slug": "bottleneck",
+        "title": "Balance prefill and decode",
+        "objective": "Find the steady-state limit of two serial stages.",
+        "predict": "Which stage should get the next accelerator?",
+        "example": "Assume every request needs both stages and their work overlaps across requests. Prefill sustains 40 requests per second and decode sustains 25. The pipeline cannot sustain more than 25. Benchmark the prompt and output lengths customers actually use.",
+        "exercise": "Print the slower capacity, measured in comparable requests per second.",
+        "setup": "const prefill = 24, decode = 31;\n// Print your result here.",
+        "solution": "const prefill = 24, decode = 31;\nconsole.log(Math.min(prefill,decode));",
+        "output": "24",
+        "prompt": "What bounds a serial pipeline?",
+        "principle": "The lowest sustained stage capacity for the same mix.",
+        "question": "Stage capacities are 12 and 20 requests per second. What is the ideal upper bound?",
+        "answer": "12",
+        "alternatives": [
+          "20",
+          "32"
+        ],
+        "explanation": "Every completed request passes through the slower stage.",
+        "review": "Two stages handle 12 and 20 requests per second. What happens if only the faster stage doubles?",
+        "review_answer": "The 12 request stage still bounds the pipeline.",
+        "interview": "Explain which workload change could shift the bottleneck between stages."
+      }
+    ]
+  },
+  {
+    "slug": "evaluation",
+    "title": "From benchmark to rollout",
+    "description": "Choose a model with held-out tasks, traffic evidence and a rollback plan.",
+    "topic": "Evaluation",
+    "source": "https://sekoudoumbouya.com/blog/what-wins-in-a-benchmark-is-not-what-you-ship/",
+    "difficulty": "advanced",
+    "lessons": [
+      {
+        "slug": "heldout",
+        "title": "Choose the release metric",
+        "objective": "Evaluate held-out task success.",
+        "predict": "Should a model with lower training loss ship if it calls tools incorrectly?",
+        "example": "Read the [training experiment](https://sekoudoumbouya.com/blog/anvil-forge-training-on-my-own-workflow/). A language score can improve while tool arguments remain invalid. Freeze the evaluation set and grade successful end states. Passing 15 of 20 tasks is 75%.",
+        "exercise": "Print the whole-number task success percentage. Count all attempts.",
+        "setup": "const successes = 28, attempts = 40;\n// Print your result here.",
+        "solution": "const successes = 28, attempts = 40;\nconsole.log(100*successes/attempts);",
+        "output": "70",
+        "prompt": "Why keep evaluation tasks separate?",
+        "principle": "Training on the test changes what the score estimates.",
+        "question": "Which measure best checks whether a tool-using model completes work?",
+        "answer": "Held-out task completion",
+        "alternatives": [
+          "Training loss alone",
+          "Number of tokens generated"
+        ],
+        "explanation": "Only task completion tests the requested end state directly.",
+        "review": "An agent passes 18 of 24 unseen tasks. What is its success rate?",
+        "review_answer": "75%, including failures in the denominator.",
+        "interview": "Tell an interviewer how you would avoid tuning directly against your release test."
+      },
+      {
+        "slug": "mix",
+        "title": "Reweight a synthetic win",
+        "objective": "Calculate production-weighted success.",
+        "predict": "Could the ranking reverse when the mix changes?",
+        "example": "One model succeeds on all short prompts and half the long ones. With 80 short and 20 long prompts it succeeds on 90 of 100. A balanced benchmark would report 75%. Keep segment results visible.",
+        "exercise": "For a new model with 90% success on short prompts and 50% on long prompts, print expected successes for 60 short and 40 long prompts.",
+        "setup": "const short = 60, long = 40;\n// Print your result here.",
+        "solution": "const short = 60, long = 40;\nconsole.log(short * 0.9 + long * 0.5);",
+        "output": "74",
+        "prompt": "What should weight each segment?",
+        "principle": "Its share of the target workload.",
+        "question": "90 easy tasks always pass and 10 hard tasks always fail. What is total success?",
+        "answer": "90%",
+        "alternatives": [
+          "50%",
+          "10%"
+        ],
+        "explanation": "Count passed tasks over all tasks. Equal segment weighting would overstate the hard task share.",
+        "review": "Only 20 of 100 tasks are easy and only easy tasks pass. What is the rate?",
+        "review_answer": "20%.",
+        "interview": "Explain when you would enforce a minimum for the smaller segment even with a good average."
+      },
+      {
+        "slug": "canary",
+        "title": "Write a rollback trigger",
+        "objective": "Compare error rates using percentage points.",
+        "predict": "A faster candidate has more errors. At what point do you stop?",
+        "example": "Precommit to a stopping rule. A baseline at 1% and canary at 3% differ by 2 percentage points. If the allowed increase is 1 point, revert after the agreed observation window and preserve traces. Use comparable traffic and sample sizes.",
+        "exercise": "Print the difference in percentage points. Decide whether a 1-point guardrail is breached.",
+        "setup": "const baselinePct = 2, candidatePct = 5;\n// Print your result here.",
+        "solution": "const baselinePct = 2, candidatePct = 5;\nconsole.log(candidatePct - baselinePct);",
+        "output": "3",
+        "prompt": "Why set the stop condition before rollout?",
+        "principle": "It keeps the release decision independent of a tempting speed gain.",
+        "question": "Errors rise from 2% to 4%. How large is the increase in percentage points?",
+        "answer": "2 points",
+        "alternatives": [
+          "100 points",
+          "4 points"
+        ],
+        "explanation": "Subtract the two rates. Relative growth uses a different denominator.",
+        "review": "An error budget allows +0.5 points. Does a move from 1% to 1.8% breach it?",
+        "review_answer": "Yes. The increase is 0.8 points.",
+        "interview": "Walk through who pauses a rollout, what gets restored and how you verify recovery."
+      }
+    ]
+  },
+  {
+    "slug": "coordination",
+    "title": "Coordinating engineering teams",
+    "description": "Practice ownership, dependency planning and evidence-based handoffs for a staff engineering interview.",
+    "topic": "Leadership",
+    "source": "https://sekoudoumbouya.com/blog/what-antigravity-got-right-about-agent-coordination/",
+    "difficulty": "intermediate",
+    "lessons": [
+      {
+        "slug": "ownership",
+        "title": "Find the overlapping change",
+        "objective": "Identify conflicting write scopes.",
+        "predict": "Can two people own separate features and still block one another?",
+        "example": "A login change touches the router and the sign-in form. An onboarding change touches the router and the welcome page. Assign a single integrator to the shared router and agree on its interface first. Read-only dependencies need no edit lock.",
+        "exercise": "Print the one shared write target, then propose a handoff for it.",
+        "setup": "const a = ['schema','api'], b = ['api','ui'];\n// Print your result here.",
+        "solution": "const a = ['schema','api'], b = ['api','ui'];\nconsole.log(a.filter(file => b.includes(file)).join(','));",
+        "output": "api",
+        "prompt": "What makes two edits overlap?",
+        "principle": "A common write target that needs coordination.",
+        "question": "One task writes A and B. Another writes B and C. Which target needs an integration owner?",
+        "answer": "B",
+        "alternatives": [
+          "A",
+          "C"
+        ],
+        "explanation": "B is the only shared write target.",
+        "review": "Two teams both read X and write Y and Z respectively. What writes overlap?",
+        "review_answer": "None. A shared read alone creates no competing edit.",
+        "interview": "Describe a change you would serialize while leaving the rest parallel."
+      },
+      {
+        "slug": "critical",
+        "title": "Estimate a delivery date",
+        "objective": "Find the critical path through parallel work.",
+        "predict": "If a task gets faster, must the release date move?",
+        "example": "Two independent efforts take two and five days. Integration takes one more after both complete. The earliest release is day six, assuming enough people and no retries. Shortening the two-day effort leaves the finish unchanged.",
+        "exercise": "Print the earliest total duration in days when two branches run in parallel.",
+        "setup": "const api = 5, browser = 7, integration = 2;\n// Print your result here.",
+        "solution": "const api = 5, browser = 7, integration = 2;\nconsole.log(Math.max(api,browser)+integration);",
+        "output": "9",
+        "prompt": "Which path sets the finish?",
+        "principle": "The longest chain of dependent tasks.",
+        "question": "Parallel branches take three and eight days, then two days of review. What is the earliest finish?",
+        "answer": "10 days",
+        "alternatives": [
+          "13 days",
+          "5 days"
+        ],
+        "explanation": "Wait for the slower branch and add the shared review.",
+        "review": "A four-day and a six-day branch precede one day of integration. What is the duration?",
+        "review_answer": "Seven days.",
+        "interview": "Describe a specific intervention that could move the release date and one that would only make the team busier."
+      },
+      {
+        "slug": "handoff",
+        "title": "Make a handoff reviewable",
+        "objective": "Check required evidence before accepting work.",
+        "predict": "Is a passing test sufficient if the reviewed build has changed?",
+        "example": "Read the [player-coach essay](https://sekoudoumbouya.com/blog/player-coach-leadership/). Pair a contribution with the exact revision, a reproducible test and an owner for rollback. If the revision changes, refresh the evidence instead of relying on a previous green result.",
+        "exercise": "Print the missing evidence field. Describe who should supply it.",
+        "setup": "const required = ['revision','test','rollback'], present = ['revision','test'];\n// Print your result here.",
+        "solution": "const required = ['revision','test','rollback'], present = ['revision','test'];\nconsole.log(required.filter(k=>!present.includes(k)).join(','));",
+        "output": "rollback",
+        "prompt": "What anchors review evidence?",
+        "principle": "The revision and behavior it actually tested.",
+        "question": "A fix lands after the final review. What should the owner do?",
+        "answer": "Retest and review the new revision",
+        "alternatives": [
+          "Reuse the previous result",
+          "Remove the review record"
+        ],
+        "explanation": "A prior report applies to the code at the time of review.",
+        "review": "What should a reviewer ask for when a result names no build?",
+        "review_answer": "A reproducible result tied to the specific revision.",
+        "interview": "Explain how to help a team deliver without taking every decision away from them."
+      }
+    ]
+  },
+  {
+    "slug": "reliability",
+    "title": "Operate a shared service",
+    "description": "Prepare a system design walkthrough covering identity, availability and recovery.",
+    "topic": "Reliability",
+    "source": "https://sekoudoumbouya.com/blog/anvil-connect-front-door/",
+    "difficulty": "intermediate",
+    "lessons": [
+      {
+        "slug": "identity",
+        "title": "Trace one browser request",
+        "objective": "Separate authentication from authorization.",
+        "predict": "Does a successful login grant access to every service?",
+        "example": "Sketch browser, gateway and application. Sign-in establishes who is present. A resource grant determines where they can go. The application separately decides whether the learner can edit a given course. A reader can study without being an author.",
+        "exercise": "Print whether this authenticated reader may edit. All three checks must pass.",
+        "setup": "const signedIn = true, hasGrant = true, isAuthor = false;\n// Print your result here.",
+        "solution": "const signedIn = true, hasGrant = true, isAuthor = false;\nconsole.log(signedIn && hasGrant && isAuthor);",
+        "output": "false",
+        "prompt": "Who decides whether an admitted user owns a course?",
+        "principle": "The application checks its own ownership data.",
+        "question": "An authenticated reader has a service grant but no editor rights. Can they edit?",
+        "answer": "No, ownership still matters",
+        "alternatives": [
+          "Yes, login is enough",
+          "Yes, the grant implies authorship"
+        ],
+        "explanation": "A service grant allows entry. Course editing is a separate application decision.",
+        "review": "An author signs in but lacks the service grant. Should the gateway admit them?",
+        "review_answer": "No. Admission must also be authorized for that service.",
+        "interview": "Draw the boundaries for a hosted learning service and name one decision at each boundary."
+      },
+      {
+        "slug": "budget",
+        "title": "Turn an SLO into minutes",
+        "objective": "Compute the allowed unavailable time.",
+        "predict": "Can one 45-minute outage fit a time-based 99.9% target in 30 days?",
+        "example": "A 30-day window has 43,200 minutes. The unavailable fraction at 99.9% is 0.001. Multiply to get 43.2 minutes, so a 45-minute incident exhausts the budget. A request-based SLO would need request counts.",
+        "exercise": "Print the allowed minutes for this window using the given failure fraction.",
+        "setup": "const minutes = 20000, allowedFraction = 0.002;\n// Print your result here.",
+        "solution": "const minutes = 20000, allowedFraction = 0.002;\nconsole.log(minutes * allowedFraction);",
+        "output": "40",
+        "prompt": "Which fraction multiplies the window?",
+        "principle": "One minus the availability target expressed as a fraction.",
+        "question": "For 10,000 minutes at 99.9% availability, how many minutes are allowed unavailable?",
+        "answer": "10",
+        "alternatives": [
+          "100",
+          "1"
+        ],
+        "explanation": "0.1% of 10,000 is 10.",
+        "review": "A 5,000-minute window allows 0.2% unavailability. How much time is that?",
+        "review_answer": "Ten minutes.",
+        "interview": "Explain why a quiet overnight incident can affect time-based and request-based objectives differently."
+      },
+      {
+        "slug": "restore",
+        "title": "Rehearse a recovery",
+        "objective": "Distinguish recovery duration from data loss.",
+        "predict": "Which matters more to a learner, time offline or the number of answers lost?",
+        "example": "A backup finishes at 10:00, failure occurs at 10:12, and service returns at 10:32. The incident took 20 minutes to recover and up to 12 minutes of writes may be missing. Test restoration on a separate system and compare a known saved answer before switching traffic.",
+        "exercise": "Using minutes since noon, print the potential data loss window.",
+        "setup": "const backup = 5, failure = 21, recovered = 35;\n// Print your result here.",
+        "solution": "const backup = 5, failure = 21, recovered = 35;\nconsole.log(failure-backup);",
+        "output": "16",
+        "prompt": "What does a recovery point objective bound?",
+        "principle": "The acceptable age of restored data at failure.",
+        "question": "A snapshot is 7 minutes old when service fails. Repair takes 30 minutes. What is the possible lost write window with only that snapshot?",
+        "answer": "7 minutes",
+        "alternatives": [
+          "30 minutes",
+          "37 minutes"
+        ],
+        "explanation": "The backup age determines the unprotected writes before failure.",
+        "review": "A service fails at 9:05 and returns at 9:19. What is the observed recovery time?",
+        "review_answer": "Fourteen minutes.",
+        "interview": "Describe a restore drill that verifies learner history, media and the ability to save a new answer."
+      }
+    ]
+  }
+]

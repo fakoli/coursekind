@@ -1,3 +1,4 @@
+import { connected } from './api/client';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, Link, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './components/common/AuthProvider';
@@ -165,8 +166,8 @@ function App() {
           <ToastProvider>
             <LiveRegionProvider>
               <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={connected ? <Navigate to="/" replace /> : <Login />} />
+            <Route path="/register" element={connected ? <Navigate to="/" replace /> : <Register />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/weekly/:courseId/:moduleId" element={<WeeklyCheck />} />

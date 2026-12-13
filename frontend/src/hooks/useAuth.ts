@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/client';
+import { ApiError, connected } from '../api/client';
 import { authApi } from '../api/auth';
 import type { User, UserCreate, UserLogin } from '../types';
 
@@ -10,9 +10,14 @@ const signedOut: AuthState = { verificationError: null, user: null, isLoading: f
 export function useAuth(queryClient?: QueryClient) {
   const [registrationRecovery, setRegistrationRecovery] = useState(false);
   const [state, setState] = useState<AuthState>({ ...signedOut, isLoading: true });
+  const [suspended, setSuspended] = useState(false);
+  const verification = useRef(0);
+  // A signed shell is valid for one session. Only a reload can renew it.
+  const invalidated = useRef(false);
   const identity = useRef<string | null>(null);
   const revision = useRef(0);
   const clearPrivateState = useCallback((token: string | null) => {
+    setSuspended(false);
     revision.current += 1;
     identity.current = token;
     // Cancellation detaches even query functions that ignore AbortSignal.
@@ -23,6 +28,30 @@ export function useAuth(queryClient?: QueryClient) {
   }, [queryClient]);
 
   const checkAuth = useCallback(async () => {
+    if (connected) {
+      if (invalidated.current) return;
+      const current = revision.current;
+      const check = ++verification.current;
+      const currentCheck = () => current === revision.current && check === verification.current;
+      try {
+        const user = await authApi.me();
+        if (currentCheck()) {
+          setSuspended(false);
+          setState({ user, isLoading: false, isAuthenticated: true, verificationError: null });
+        }
+      } catch (error) {
+        if (currentCheck()) {
+          if (!(error instanceof ApiError) || error.status >= 500) {
+            setSuspended(true);
+            return;
+          }
+          invalidated.current = true;
+          clearPrivateState(null);
+          setState({ ...signedOut, verificationError: 'Could not verify Anvil Connect. Reload this page to sign in again.' });
+        }
+      }
+      return;
+    }
     const token = localStorage.getItem('token');
     if (identity.current !== token || !token) clearPrivateState(token);
     if (!token) return;
@@ -50,6 +79,31 @@ export function useAuth(queryClient?: QueryClient) {
     // Synchronize the external session store before any authenticated descendants mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Auth boundary must clear caches synchronously before identity rendering.
     void checkAuth();
+    if (connected) {
+      const expired = () => {
+        invalidated.current = true;
+        clearPrivateState(null);
+        setState({ ...signedOut, verificationError: 'Your Anvil Connect session changed. Reload to sign in again.' });
+      };
+      const deadline = Number(document.querySelector<HTMLMetaElement>('meta[name="coursekind-expiry"]')?.content) * 1000;
+      let timer: ReturnType<typeof setTimeout>;
+      const schedule = () => {
+        const remaining = deadline - Date.now();
+        if (!Number.isFinite(remaining) || remaining <= 0) expired();
+        else timer = setTimeout(schedule, Math.min(remaining, 2147483647));
+      };
+      schedule();
+      const resume = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+      window.addEventListener('connect-expired', expired);
+      window.addEventListener('pageshow', resume);
+      window.addEventListener('focus', checkAuth);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('connect-expired', expired);
+        window.removeEventListener('pageshow', resume);
+        window.removeEventListener('focus', checkAuth);
+      };
+    }
     const storage = (event: StorageEvent) => {
       if (event.key === 'token' || event.key === null) void checkAuth();
     };
@@ -60,10 +114,10 @@ export function useAuth(queryClient?: QueryClient) {
       window.removeEventListener('storage', storage);
       window.removeEventListener('auth-expired', expired);
     };
-  }, [checkAuth]);
+  }, [checkAuth, clearPrivateState]);
 
   useEffect(() => {
-    if (!state.isAuthenticated) return;
+    if (!state.isAuthenticated || connected) return;
     const token = localStorage.getItem('token');
     let expiresAt: number;
     try {
@@ -124,6 +178,17 @@ export function useAuth(queryClient?: QueryClient) {
     }
   };
   const logout = async () => {
+    if (connected) {
+      invalidated.current = true;
+      clearPrivateState(null);
+      setState({ ...signedOut, verificationError: 'Signing out of Anvil Connect…' });
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/_anvil-connect/logout';
+      document.body.append(form);
+      form.submit();
+      return;
+    }
     // Capture the authenticated request first, then end the local session immediately.
     const pending = authApi.logout();
     localStorage.removeItem('token');
@@ -135,5 +200,5 @@ export function useAuth(queryClient?: QueryClient) {
     clearPrivateState(null);
     setRegistrationRecovery(false);
   };
-  return { ...state, login, register, logout, checkAuth, registrationRecovery, continueToSignIn };
+  return { ...state, suspended, login, register, logout, checkAuth, registrationRecovery, continueToSignIn };
 }

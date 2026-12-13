@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    image: coursekind:${COURSEKIND_REVISION:-local}
+    env_file:
+      - ${COURSEKIND_ENV_FILE:?Set COURSEKIND_ENV_FILE to an external runtime file}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:8095:8000"
+    volumes:
+      - coursekind-data:/data
+volumes:
+  coursekind-data:

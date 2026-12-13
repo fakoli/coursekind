@@ -1,3 +1,4 @@
+import { connected, sessionHeaders, verifyHostedResponse } from './client';
 import type { ImageUploadResponse } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
@@ -9,7 +10,7 @@ export async function uploadImage(
   courseId: string,
   file: File
 ): Promise<ImageUploadResponse> {
-  const token = localStorage.getItem('token');
+  const token = connected ? null : localStorage.getItem('token');
 
   const formData = new FormData();
   formData.append('file', file);
@@ -17,11 +18,14 @@ export async function uploadImage(
   const response = await fetch(`${BASE_URL}/uploads/images/${courseId}`, {
     method: 'POST',
     headers: {
+      ...sessionHeaders(),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
+    redirect: connected ? 'manual' : 'follow',
     body: formData,
   });
 
+  verifyHostedResponse(response);
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(error.detail || 'Failed to upload image');

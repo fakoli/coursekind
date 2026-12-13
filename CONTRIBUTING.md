@@ -1,174 +1,30 @@
-# Contributing to Study Buddy
+# Contributing to CourseKind
 
-Thank you for your interest in contributing to Study Buddy! This document provides guidelines and instructions for contributing.
+Start with the [product tour](docs/product/overview.md), [local setup](README.md) and [implementation map](docs/implementation.md). Treat contributors and learners with respect. Explain disagreements with reproducible examples. Use synthetic material throughout development.
 
-## Code of Conduct
+## Before you change code
 
-This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
+Search [issues](https://github.com/fakoli/coursekind/issues) for the journey. Describe who needs the change, what they do, what survives a refresh and what someone else must never see. Include the browser, versions, expected result and a minimal reproduction for bugs. Report sensitive issues [privately](SECURITY.md).
 
-## How to Contribute
+Create a focused branch from current main. Reproduce the behavior in a failing test. Keep API models and client types aligned. Provide an upgrade path for saved records and test access changes. For curriculum contributions, document the source, give a worked example, run the solution and verify the answer key. Use material you have the right to contribute.
 
-### Reporting Bugs
+## Check your change
 
-Before creating a bug report, please check existing issues to avoid duplicates. When creating a bug report, include:
+Run from the repository root after setup, with isolated test storage and no real learner records.
 
-- A clear, descriptive title
-- Steps to reproduce the issue
-- Expected vs actual behavior
-- Your environment (OS, Python version, Node.js version)
-- Relevant logs or screenshots
-
-### Suggesting Features
-
-Feature suggestions are welcome! Please:
-
-- Use a clear, descriptive title
-- Describe the use case and why it would be valuable
-- Consider how it fits with the project's goals (visual learning, learning by doing)
-
-### Pull Requests
-
-1. **Fork the repository** and create your branch from `main`
-2. **Follow the branch naming convention**:
-   - `feature/` for new features
-   - `fix/` for bug fixes
-   - `refactor/` for code refactoring
-   - `docs/` for documentation
-   - `chore/` for maintenance tasks
-
-3. **Make your changes**:
-   - Follow the code style guidelines below
-   - Add tests for new functionality
-   - Update documentation as needed
-
-4. **Test your changes**:
-   ```bash
-   # Backend tests
-   cd backend
-   uv run pytest tests/ -v
-
-   # Frontend tests
-   cd frontend
-   npm run test
-
-   # Linting
-   uv run ruff check backend/
-   npm run lint --prefix frontend
-   ```
-
-5. **Create a pull request**:
-   - Use a descriptive title
-   - Include a summary of changes
-   - Reference any related issues
-
-## Development Setup
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+
-- [uv](https://github.com/astral-sh/uv) (Python package manager)
-
-### Backend Setup
-
-```bash
-cd backend
-uv sync
-cp .env.example .env
-# Edit .env with your configuration
-uv run uvicorn main:app --reload --port 8000
+```sh
+(cd backend && uv run --no-sync pytest tests -q)
+(cd frontend && npm run lint && npm run test && npm run test:e2e:types && npm run build)
+(cd frontend && npx playwright install chromium && npm run test:e2e)
+git diff --check
 ```
 
-### Frontend Setup
+Run `uv run --no-sync ruff check` on changed Python files in backend. For study changes, walk through a new account, a returning learner and an account without access. Check keyboard navigation, mobile width, loading, empty and failure states. For hosted changes follow [deployment checks](docs/operations.md) in isolation. A synthetic clock can prove the deadline works. Measuring retention requires learners to return.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## Submit and release
 
-## Code Style Guidelines
+Link the journey, summarize the user-visible change, list commands and outcomes, and disclose untested paths. Include redacted screenshots for interface changes. Update the [contracts](docs/contracts.md) and operations guide for changed behavior. Keep generated reports, private host details, secrets and local databases out of Git.
 
-### Python
+Maintainers review the current commit, resolve findings, confirm required checks and merge against the reviewed revision. Before deploying, identify the previous image and backup, then verify login, learner isolation and stored progress after rollout. Record the deployed revision and any recovery steps.
 
-- Use type hints on all functions
-- Use Pydantic models for request/response validation
-- Keep business logic in `/services`, not route handlers
-- Use `async` handlers where appropriate
-- Follow snake_case naming convention
-
-Example:
-```python
-async def create_module(
-    course_id: str,
-    module: ModuleCreate,
-    service: ModuleService = Depends(get_module_service)
-) -> Module:
-    return await service.create(course_id, module)
-```
-
-### TypeScript/React
-
-- Use functional components with hooks
-- Enable TypeScript strict mode
-- Use named exports
-- One responsibility per component
-- Define prop interfaces
-
-Example:
-```typescript
-interface FlashcardProps {
-  card: FlashcardData;
-  onFlip: () => void;
-}
-
-export function Flashcard({ card, onFlip }: FlashcardProps) {
-  // ...
-}
-```
-
-## Project Structure
-
-```
-/backend
-  /api/routes     # FastAPI route handlers
-  /models         # Pydantic models
-  /services       # Business logic
-  /storage        # Storage backends
-  /tests          # Backend tests
-
-/frontend/src
-  /api            # API client functions
-  /components     # React components
-  /hooks          # Custom React hooks
-  /pages          # Page components
-```
-
-## Testing
-
-- Write tests alongside new features
-- Use file-scoped test commands for faster iteration
-- Aim for meaningful test coverage, not 100%
-
-```bash
-# Run a specific test file
-uv run pytest backend/tests/test_modules.py -v
-
-# Run a specific test
-uv run pytest backend/tests/test_modules.py::test_create_module -v
-```
-
-## Documentation
-
-- Update README.md for user-facing changes
-- Update docs/architecture.md for API changes
-- Update docs/implementation.md for development workflow changes
-- Add inline comments only where logic isn't self-evident
-
-## Questions?
-
-Feel free to open an issue for questions about contributing. We're happy to help!
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the Apache License 2.0.
+Contributions are under the [project license](LICENSE).
