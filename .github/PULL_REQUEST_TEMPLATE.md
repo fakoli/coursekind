@@ -1,19 +1,14 @@
-## Summary
+## What changes for the learner?
 
-Brief description of the changes.
+Describe one action and the expected result. Link the issue if available.
 
-## Changes
+## Verification
 
-- Change 1
-- Change 2
+List the tests you ran and their results. For UI changes, include a desktop and a narrow-screen example with synthetic data.
 
-## Testing
+## Release checks
 
-How were these changes tested?
-
-## Checklist
-
-- [ ] Tests pass locally (`uv run pytest` / `npm test`)
-- [ ] Linting passes (`uv run ruff check` / `npm run lint`)
-- [ ] Documentation updated if needed
-- [ ] No secrets or API keys committed
+- [ ] Saved work and existing accounts still behave as expected.
+- [ ] Changes to billing, credentials, storage or permissions have a failure test.
+- [ ] Guides reflect the current behavior and explain any upgrade or rollback.
+- [ ] The diff and test evidence contain no secrets or personal learner data.
