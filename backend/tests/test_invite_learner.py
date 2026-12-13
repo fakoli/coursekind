@@ -150,3 +150,12 @@ def test_missing_smtp_never_calls_manager(connect, monkeypatch, tmp_path):
     with pytest.raises(invite.InvitationError):
         invite.issue("candidate", ADDRESS, confirm=True)
     assert not connect[0]
+
+
+@pytest.mark.parametrize("field", ["password_setup_email_requested", "grants_changed", "applied"])
+def test_unexpected_preview_side_effect_blocks_confirmation(connect, field):
+    calls, preview, _ = connect
+    preview[field] = True
+    with pytest.raises(invite.InvitationError, match="Inspect"):
+        invite.issue("candidate", ADDRESS, confirm=True)
+    assert len(calls) == 1 and calls[0][-1] == "--dry-run"

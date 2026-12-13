@@ -74,6 +74,14 @@ def _request(username: str, email: str, manifest: str, apply: bool) -> None:
         if not isinstance(response, dict) or response.get("ok") is not True:
             raise ValueError
         data = response.get("data")
+        if not apply and isinstance(data, dict) and (
+            data.get("password_setup_email_requested", False) is not False
+            or data.get("applied") is not False
+            or data.get("grants_changed") is not False
+        ):
+            raise InvitationError(
+                "Unexpected side effect in preview. Inspect the account and mail before retrying."
+            )
         if not isinstance(data, dict) or not (
             data.get("operation") == "create"
             and data.get("applied") is apply
