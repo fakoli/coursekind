@@ -468,3 +468,26 @@ async def test_delayed_unaided_run_keeps_its_original_reveal_state(study):
     result = await act(service, "practice", practice_result={"success": True, "solution_seen": False})
     assert result.solution_seen
     assert result.practice_history[-1]["result"]["solution_seen"] is False
+
+
+@pytest.mark.asyncio
+async def test_appending_questions_is_atomic_across_tabs_and_replayed_without_study_credit(study):
+    from exceptions import ConflictException
+
+    storage, service, _ = study
+    q = {"question": "Q1", "options": ["Yes", "No"], "correct_index": 0}
+    other = {**q, "question": "Q2"}
+
+    async def append(event, question):
+        return await act(service, "save_state", event_id=event, append_quiz_questions=[question])
+
+    await append("a", q)  # The first tab never receives the response.
+    await append("b", other)
+    replay = await append("a", q)
+    assert [item.question for item in replay.extra_quiz_questions] == ["Q1", "Q2"]
+    assert "quiz_append_receipts" not in replay.model_dump()
+    with pytest.raises(ConflictException):
+        await append("a", other)
+    assert await storage.list("activities") == []
+    saved = await service.get_module_progress("u", "m", "c")
+    assert saved.extra_quiz_questions == replay.extra_quiz_questions

@@ -108,7 +108,7 @@ These are variants or supporting tasks without a distinct journey ID. Some alrea
 | Actor | Task and entry point | Check separately |
 | --- | --- | --- |
 | Returning learner | [Pick a next action on the dashboard](../../frontend/src/pages/Dashboard.tsx) | Compare the empty state, Continue studying and the Continue Learning suggestions for a direct course and a followed path. Check the reason and destination after progress or loss of access. |
-| Learner | [Request more quiz questions](../../frontend/src/pages/ModuleViewer.tsx#L416) | Reopen personal additions, check the original quiz as a different learner and distinguish new questions from retries. |
+| Learner | [Request more quiz questions](../../frontend/src/pages/ModuleViewer.tsx#L410) | Reopen personal additions, check the original quiz as a different learner and distinguish new questions from retries. |
 | Learner | [Check profile and credits](../../frontend/src/pages/Settings.tsx) and [change time zone](../../frontend/src/components/common/TimezoneSettings.tsx) | Verify the balance after a generation and how activity near local midnight is presented after saving a zone. |
 | Author | [Open existing material in a workspace](../../frontend/src/components/workspace/OpenInWorkspace.tsx) | Enter from a course or path, reopen via [Workspaces](../../frontend/src/pages/Workspaces.tsx) and find drafts, job status, history and any read-only state. |
 | Curator | [Repair a linked path](../../frontend/src/pages/Workspace.tsx#L188) | Remove an unavailable reference, return to the workspace and verify remaining permitted material can still be used. |

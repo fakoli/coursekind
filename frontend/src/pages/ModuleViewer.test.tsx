@@ -524,7 +524,7 @@ it('keeps retry locked until both generation and the personal question save sett
   const saveStarted = vi.fn();
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     if (String(input).endsWith('/generate/quiz')) await generation;
-    if (init?.body && JSON.parse(String(init.body)).extra_quiz_questions) {
+    if (init?.body && JSON.parse(String(init.body)).append_quiz_questions) {
       saveStarted();
       await saving;
     }
@@ -575,7 +575,7 @@ it('holds generated questions for retry without charging twice or publishing an 
   await screen.findByText('2. Extra question?');
   expect(screen.getByText('Finish')).toBeEnabled();
   expect(generate).toHaveBeenCalledOnce();
-  const saves = state.actions.filter(a => a.extra_quiz_questions);
+  const saves = state.actions.filter(a => a.append_quiz_questions);
   expect(saves).toHaveLength(2);
   expect(saves[0]).toEqual(saves[1]);
   fireEvent.click(screen.getByText('5'));
@@ -583,4 +583,31 @@ it('holds generated questions for retry without charging twice or publishing an 
   fireEvent.click(screen.getByText('Submit Quiz'));
   await screen.findByText('Score: 100%');
   expect(state.actions.at(-1)?.quiz_snapshot).toHaveLength(2);
+});
+
+it('uses the server list when a lost question save is replayed after a second tab appends', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  const originalFetch = globalThis.fetch;
+  const first = { question: 'Extra question?', options: ['Yes', 'No'], correct_index: 0 };
+  const second = { ...first, question: 'Other tab?' };
+  let writes = 0;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const data = init?.body && JSON.parse(String(init.body));
+    if (data?.append_quiz_questions) {
+      state.personal.set('m1', { extra_quiz_questions: [first, second] });
+      if (++writes === 1) throw new Error('Response lost');
+      return new Response(JSON.stringify(state.personal.get('m1')));
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  fireEvent.click(await screen.findByText('Generate More Questions'));
+  fireEvent.click(await screen.findByText('Retry study save'));
+  await screen.findByText('3. Other tab?');
+  expect(screen.getByText('2. Extra question?')).toBeVisible();
+  expect(writes).toBe(2);
 });

@@ -69,7 +69,6 @@ function StudyModule() {
   const [quizSubmissionPending, setQuizSubmissionPending] = useState(false);
   const [submittedQuizAnswers, setSubmittedQuizAnswers] = useState<Record<number, number> | null>(null);
   const [flashcardFilter, setFlashcardFilter] = useState<FilterType>('all');
-  const [localExtraQuestions, setExtraQuizQuestions] = useState<QuizQuestionData[] | null>(null);
   const [localPracticeCode, setLocalPracticeCode] = useState<string | null>(null);
   const [failedStudyActions, setFailedStudyActions] = useState(new Map<string, UpdateModuleProgressRequest>());
   const hasFailedQuiz = [...failedStudyActions.values()].some(action => action.action === 'submit_quiz');
@@ -94,7 +93,6 @@ function StudyModule() {
   } = useModuleProgress(courseId || '', moduleId || '');
   // A shared course can be revoked while this page is unmounted.
   const personal = progressChecked && !personalError ? saved : undefined;
-  const extraQuizQuestions = useMemo(() => localExtraQuestions ?? personal?.extra_quiz_questions ?? [], [localExtraQuestions, personal?.extra_quiz_questions]);
   const { mutateAsync: mutateProgress } = updateProgress;
   const saveAction = useCallback(async (key: string, data: UpdateModuleProgressRequest) => {
     let request = eventRequests.current.get(key);
@@ -146,10 +144,7 @@ function StudyModule() {
     if (isQuiz) setQuizSubmissionPending(true);
     try {
       await saveAction(failed.key, failed.data);
-      if (failed.data.extra_quiz_questions) {
-        setExtraQuizQuestions(failed.data.extra_quiz_questions);
-        resetQuiz();
-      }
+      if (failed.data.append_quiz_questions) resetQuiz();
       if (isQuiz && failed.key === quizEncounterKey.current) {
         const snapshot = Object.fromEntries(
           Object.entries(failed.data.quiz_answers ?? {}).map(([index, answer]) => [Number(index), answer]),
@@ -173,7 +168,7 @@ function StudyModule() {
   // Quiz generation hook
   const { generateMoreQuizQuestions } = useModuleGeneration();
   const [extendingQuiz, setExtendingQuiz] = useState(false);
-  const unsavedQuestions = [...failedStudyActions.values()].some(action => action.extra_quiz_questions);
+  const unsavedQuestions = [...failedStudyActions.values()].some(action => action.append_quiz_questions);
   const extensionPending = extendingQuiz || unsavedQuestions;
 
   // Create a map of flashcard index to rating for quick lookup
@@ -193,8 +188,8 @@ function StudyModule() {
   // Combine module quiz questions with extra generated questions
   const currentQuestions = useMemo(() => {
     const moduleQuestions = module?.quiz?.questions || [];
-    return [...moduleQuestions, ...extraQuizQuestions];
-  }, [module?.quiz?.questions, extraQuizQuestions]);
+    return [...moduleQuestions, ...(personal?.extra_quiz_questions ?? [])];
+  }, [module?.quiz?.questions, personal?.extra_quiz_questions]);
 
   // React Query replaces data on refetch. Keep both the draft and feedback
   // bound to the exact question/option order the learner answered.
@@ -218,7 +213,6 @@ function StudyModule() {
       showError('Could not refresh your quiz. Please try again.');
       return;
     }
-    setExtraQuizQuestions(null);
     resetQuiz();
   };
 
@@ -421,11 +415,9 @@ function StudyModule() {
     try {
       const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
       if (!newQuestions) return;
-      const combined = [...extraQuizQuestions, ...newQuestions];
       await saveAction(`questions:${crypto.randomUUID()}`, {
-        action: 'save_state', extra_quiz_questions: combined,
+        action: 'save_state', append_quiz_questions: newQuestions,
       });
-      setExtraQuizQuestions(combined);
       resetQuiz();
     } catch {
       // Retry the original write without another paid generation.

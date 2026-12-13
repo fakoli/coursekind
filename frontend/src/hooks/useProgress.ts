@@ -68,7 +68,11 @@ export function useUpdateModuleProgress() {
       data.event_id ??= crypto.randomUUID();
       return progressApi.updateModuleProgress(courseId, moduleId, data);
     },
-    onSuccess: () => {
+    onSuccess: (result, { courseId, moduleId, data }) => {
+      if (data.append_quiz_questions) {
+        // A replay can include questions from another tab. Use the server's set.
+        queryClient.setQueryData(['progress', 'modules', courseId, moduleId], result);
+      }
       queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });

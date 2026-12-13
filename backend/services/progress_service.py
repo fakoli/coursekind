@@ -82,6 +82,14 @@ class ProgressService:
                     sort_keys=True,
                 ).encode()
             ).hexdigest()
+            # Appends are personal edits, not study activity. Keep their receipts
+            # on the same private progress record so replay returns the latest
+            # list, including additions from other tabs, without earning credit.
+            receipts = progress.get("quiz_append_receipts", {})
+            if event_id in receipts:
+                if receipts[event_id] != request_hash:
+                    raise ConflictException("Event ID already used for a different action")
+                return self._module_response(progress, module)
             previous = await self.storage.get("activities", event_id)
             if previous:
                 if (
@@ -180,7 +188,12 @@ class ProgressService:
                 progress["solution_seen"] = True
             if data.practice_code is not None:
                 progress["practice_code"] = data.practice_code
-            if data.extra_quiz_questions is not None:
+            if data.append_quiz_questions is not None:
+                progress.setdefault("extra_quiz_questions", []).extend(
+                    q.model_dump() for q in data.append_quiz_questions
+                )
+                progress.setdefault("quiz_append_receipts", {})[event_id] = request_hash
+            elif data.extra_quiz_questions is not None:
                 progress["extra_quiz_questions"] = [
                     q.model_dump() for q in data.extra_quiz_questions
                 ]

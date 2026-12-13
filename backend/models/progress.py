@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from models.module import QuizQuestionData
 
@@ -80,6 +80,21 @@ class ModuleProgressCreate(BaseModel):
     practice_code: str | None = None
     practice_result: dict | None = None
     extra_quiz_questions: list[QuizQuestionData] | None = None
+    append_quiz_questions: list[QuizQuestionData] | None = Field(
+        None, min_length=1, exclude_if=lambda value: value is None
+    )
+
+    @model_validator(mode="after")
+    def validate_question_append(self):
+        if self.append_quiz_questions is not None and (
+            self.action != "save_state"
+            or not self.event_id
+            or self.extra_quiz_questions is not None
+            or self.practice_code is not None
+            or self.solution_seen is not None
+        ):
+            raise ValueError("Append questions in a separate save with an event ID")
+        return self
 
 
 class CourseProgressStatus(BaseModel):

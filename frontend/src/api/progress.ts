@@ -27,7 +27,7 @@ export interface UpdateModuleProgressRequest {
   quiz_answers?: Record<string, number>;
   practice_code?: string;
   practice_result?: { success: boolean; output?: string; error?: string; output_matches?: boolean; solution_seen?: boolean };
-  extra_quiz_questions?: QuizQuestionData[];
+  append_quiz_questions?: QuizQuestionData[];
   quiz_score?: number;
   time_spent_minutes?: number;
 }

@@ -166,7 +166,10 @@ export function installJourneyApi(modules: Module[] = []) {
         last_quiz_at: null, time_spent_minutes: 0,
         created_at: '2026-10-25T12:00:00Z', updated_at: '2026-10-25T12:01:00Z', ...previous,
         ...(body.practice_code !== undefined ? { practice_code: body.practice_code } : {}),
-        ...(body.extra_quiz_questions !== undefined ? { extra_quiz_questions: body.extra_quiz_questions } : {}),
+        ...(body.append_quiz_questions ? { extra_quiz_questions: [
+          ...(Array.isArray(previous.extra_quiz_questions) ? previous.extra_quiz_questions : []),
+          ...body.append_quiz_questions,
+        ] } : {}),
       };
       state.personal.set(id, saved);
       return reply(saved);
