@@ -379,3 +379,115 @@ async def test_next_up_prefers_readable_started_course_without_a_follow_and_reda
     revoked = await service.get_next_up("u")
     assert all(item.course_id != "direct" for item in revoked.items)
     assert all(item.course_title != "Direct study" for item in revoked.items)
+
+
+@pytest.mark.asyncio
+async def test_delayed_review_respects_access_completion_replay_and_new_revisions(study):
+    from exceptions import ConflictException, NotFoundException
+
+    storage, service, clock = study
+    question = {
+        "question": "Two plus three?",
+        "correct_index": 0,
+        "options": ["5", "4"],
+        "review_prompt": "One plus four?",
+        "review_answer": "5",
+    }
+    await storage.update("modules", "m", {"quiz": {"questions": [question]}})
+    await storage.update(
+        "courses", "c", {"author_id": "author", "shared_with": ["u"], "visibility": "private"}
+    )
+    payload = dict(quiz_snapshot=[question], quiz_answers={"0": 1}, quiz_score=100, event_id="miss")
+    first = await act(service, "submit_quiz", **payload)
+    assert first.quiz_score == 0
+    assert (await act(service, "submit_quiz", **payload)).quiz_attempts == 1
+    await act(service, "complete")
+    assert (await service.get_next_up("u")).review is None
+    clock[0] += timedelta(days=1)
+    review = (await service.get_next_up("u")).review
+    assert review.prompt == "One plus four?" and review.answer == "5"
+    assert (await service.get_next_up("author")).review is None
+    saved = dict(
+        review_id=review.id,
+        recall_outcome="remembered",
+        attempted_before_reveal=True,
+        event_id="return",
+    )
+    await storage.update("courses", "c", {"shared_with": []})
+    assert (await service.get_next_up("u")).review is None
+    with pytest.raises(NotFoundException):
+        await act(service, "recall", **saved)
+    await storage.update("courses", "c", {"shared_with": ["u"]})
+    await storage.update(
+        "modules", "m", {"quiz": {"questions": [{**question, "question": "Changed"}]}}
+    )
+    assert (await service.get_next_up("u")).review is None
+    with pytest.raises(ConflictException):
+        await act(service, "recall", **saved)
+    await storage.update("modules", "m", {"quiz": {"questions": [question]}})
+    for _ in range(2):
+        result = await act(service, "recall", **saved)
+        assert result.status == "completed" and result.quiz_score == 0
+        assert len(result.recall_history) == 1
+    assert (await service.get_next_up("u")).review is None
+    assert (await service.get_recent_activity("u")).activities[0].activity_type == "recall"
+    assert len(await storage.list("activities")) == 3
+
+
+@pytest.mark.asyncio
+async def test_reveal_attempt_is_separate_from_rating_and_solution_use_is_sticky(study):
+    storage, service, _ = study
+    await act(service, "review_flashcard", flashcard_id="a", attempted_before_reveal=True)
+    await act(service, "review_flashcard", flashcard_id="b", attempted_before_reveal=False)
+    events = await storage.list("activities")
+    assert {
+        e["details"]["flashcard_id"]: e["details"]["attempted_before_reveal"] for e in events
+    } == {"a": True, "b": False}
+    await act(service, "save_state", solution_seen=True)
+    result = await act(
+        service, "practice", practice_result={"success": True, "output_matches": False}
+    )
+    assert result.practice_history[0]["result"]["solution_seen"]
+    assert not result.practice_history[0]["result"]["output_matches"]
+
+
+def test_author_cannot_set_just_one_part_of_follow_up():
+    from pydantic import ValidationError
+    from models.module import QuizQuestionData
+
+    with pytest.raises(ValidationError):
+        QuizQuestionData(
+            question="Test?", options=["a", "b"], correct_index=0, review_prompt="Another one?"
+        )
+
+
+@pytest.mark.asyncio
+async def test_delayed_unaided_run_keeps_its_original_reveal_state(study):
+    _, service, _ = study
+    await act(service, "save_state", solution_seen=True)
+    result = await act(service, "practice", practice_result={"success": True, "solution_seen": False})
+    assert result.solution_seen
+    assert result.practice_history[-1]["result"]["solution_seen"] is False
+
+
+@pytest.mark.asyncio
+async def test_appending_questions_is_atomic_across_tabs_and_replayed_without_study_credit(study):
+    from exceptions import ConflictException
+
+    storage, service, _ = study
+    q = {"question": "Q1", "options": ["Yes", "No"], "correct_index": 0}
+    other = {**q, "question": "Q2"}
+
+    async def append(event, question):
+        return await act(service, "save_state", event_id=event, append_quiz_questions=[question])
+
+    await append("a", q)  # The first tab never receives the response.
+    await append("b", other)
+    replay = await append("a", q)
+    assert [item.question for item in replay.extra_quiz_questions] == ["Q1", "Q2"]
+    assert "quiz_append_receipts" not in replay.model_dump()
+    with pytest.raises(ConflictException):
+        await append("a", other)
+    assert await storage.list("activities") == []
+    saved = await service.get_module_progress("u", "m", "c")
+    assert saved.extra_quiz_questions == replay.extra_quiz_questions

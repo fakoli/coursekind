@@ -27,6 +27,7 @@ from models.progress import (
 from services.access_service import AccessService
 from services.course_service import CourseService
 from services.learning_path_service import LearningPathService
+from services.learning_review import capture_attempt, due_review, record_recall
 from services.module_service import ModuleService
 from storage.base import StorageBackend
 from utils.card_identity import identified_cards
@@ -77,9 +78,18 @@ class ProgressService:
             )
             request_hash = hashlib.sha256(
                 json.dumps(
-                    data.model_dump(mode="json", exclude={"event_id"}), sort_keys=True
+                    data.model_dump(mode="json", exclude={"event_id"}),
+                    sort_keys=True,
                 ).encode()
             ).hexdigest()
+            # Appends are personal edits, not study activity. Keep their receipts
+            # on the same private progress record so replay returns the latest
+            # list, including additions from other tabs, without earning credit.
+            receipts = progress.get("quiz_append_receipts", {})
+            if event_id in receipts:
+                if receipts[event_id] != request_hash:
+                    raise ConflictException("Event ID already used for a different action")
+                return self._module_response(progress, module)
             previous = await self.storage.get("activities", event_id)
             if previous:
                 if (
@@ -121,21 +131,51 @@ class ProgressService:
                 progress["reviewed_card_ids"] = sorted(reviewed)
                 progress["flashcards_reviewed"] = len(reviewed & card_ids)
                 details["flashcard_id"] = card_id
+                if data.attempted_before_reveal is not None:
+                    details["attempted_before_reveal"] = data.attempted_before_reveal
                 details["cards_reviewed"] = progress["flashcards_reviewed"]
             elif data.action == "submit_quiz":
+                # Older clients submit only an aggregate. Never invent evidence about
+                # which historic version they saw from an index or the current key.
+                evidence = {}
+                if data.quiz_snapshot is not None:
+                    evidence = capture_attempt(
+                        progress,
+                        module,
+                        [q.model_dump(mode="json") for q in data.quiz_snapshot],
+                        data.quiz_answers or {},
+                        now,
+                    )
+                score = evidence.get("score", data.quiz_score)
                 progress["quiz_attempts"] = progress.get("quiz_attempts", 0) + 1
-                progress["quiz_score"] = data.quiz_score
+                progress["quiz_score"] = score
                 progress["last_quiz_at"] = now.isoformat()
                 details = {
-                    "score": data.quiz_score,
+                    "score": score,
                     "attempt": progress["quiz_attempts"],
                     "answers": data.quiz_answers or {},
                 }
                 progress.setdefault("quiz_history", []).append(
-                    {**details, "created_at": now.isoformat(), "event_id": event_id}
+                    {**details, **evidence, "created_at": now.isoformat(), "event_id": event_id}
+                )
+            elif data.action == "recall":
+                details = record_recall(
+                    progress,
+                    module,
+                    data.review_id,
+                    data.recall_outcome,
+                    data.attempted_before_reveal,
+                    now,
                 )
             elif data.action == "practice":
-                details = {"result": data.practice_result or {}}
+                result = dict(data.practice_result or {})
+                # A delayed retry may arrive after a later reveal. Preserve the
+                # run-start observation and infer it only for legacy clients.
+                if result.get("solution_seen"):
+                    progress["solution_seen"] = True
+                elif progress.get("solution_seen"):
+                    result.setdefault("solution_seen", True)
+                details = {"result": result}
                 progress.setdefault("practice_history", []).append(
                     {
                         **details,
@@ -144,9 +184,16 @@ class ProgressService:
                         "event_id": event_id,
                     }
                 )
+            if data.action == "save_state" and data.solution_seen:
+                progress["solution_seen"] = True
             if data.practice_code is not None:
                 progress["practice_code"] = data.practice_code
-            if data.extra_quiz_questions is not None:
+            if data.append_quiz_questions is not None:
+                progress.setdefault("extra_quiz_questions", []).extend(
+                    q.model_dump() for q in data.append_quiz_questions
+                )
+                progress.setdefault("quiz_append_receipts", {})[event_id] = request_hash
+            elif data.extra_quiz_questions is not None:
                 progress["extra_quiz_questions"] = [
                     q.model_dump() for q in data.extra_quiz_questions
                 ]
@@ -162,6 +209,7 @@ class ProgressService:
                     "review_flashcard": "flashcard_reviewed",
                     "submit_quiz": "quiz_submitted",
                     "practice": "practice",
+                    "recall": "recall",
                 }
                 await self.storage.create(
                     "activities",
@@ -607,8 +655,10 @@ class ProgressService:
         if len(items) < limit:
             progress_records = await self.storage.list("module_progress", {"user_id": user_id})
             progress_records.sort(
-                key=lambda record: ensure_datetime(record.get("updated_at"))
-                or datetime.min.replace(tzinfo=timezone.utc),
+                key=lambda record: (
+                    ensure_datetime(record.get("updated_at"))
+                    or datetime.min.replace(tzinfo=timezone.utc)
+                ),
                 reverse=True,
             )
             started_course_ids = []
@@ -689,7 +739,30 @@ class ProgressService:
                 if len(items) >= limit:
                     break
 
-        return NextUpResponse(items=items[:limit])
+        return NextUpResponse(items=items[:limit], review=await self._next_review(user_id))
+
+    async def _next_review(self, user_id: str):
+        """Offer a single due prompt, even from an otherwise completed course."""
+        now = datetime.now(timezone.utc)
+        access = AccessService(self.storage)
+        candidate = None
+        for record in await self.storage.list("module_progress", {"user_id": user_id}):
+            if not any(
+                slot["due_at"] <= now.isoformat()
+                for slot in record.get("pending_reviews", {}).values()
+            ):
+                continue
+            try:
+                course = await access.require_course(record["course_id"], user_id)
+                module = await access.require_module(
+                    record["course_id"], record["module_id"], user_id
+                )
+            except NotFoundException:
+                continue
+            review = due_review(record, module, now)
+            if review and (not candidate or review["due_at"] < candidate["due_at"]):
+                candidate = {**review, "course_title": course["title"]}
+        return candidate
 
     # Helper methods
 
@@ -724,6 +797,7 @@ class ProgressService:
                 in {
                     "content_read",
                     "flashcard_reviewed",
+                    "recall",
                     "quiz_submitted",
                     "module_completed",
                     "practice",

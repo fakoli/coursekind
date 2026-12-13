@@ -373,3 +373,241 @@ it('resolves a failed quiz before accepting a newer submission and keeps the new
   expect(persistedScore).toBe(100);
   expect(attempts).toHaveLength(4);
 });
+
+it('records a pre-reveal attempt without persisting the draft or reusing it on the next card', async () => {
+  const state = installJourneyApi([makeModule()]);
+  renderJourney(<ModuleViewer />, '/courses/c1/modules/m1', '/courses/:courseId/modules/:moduleId');
+  fireEvent.click(await screen.findByRole('button', { name: 'Flashcards (2)' }));
+  const input = screen.getByLabelText('Your best guess');
+  fireEvent.change(input, { target: { value: 'my private scratch answer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Flip flashcard' }));
+  expect(screen.getByText('my private scratch answer')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next flashcard' }));
+  expect(screen.getByLabelText('Your best guess')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: 'Flip flashcard' }));
+  await waitFor(() => expect(state.actions.filter(a => a.action === 'review_flashcard')
+    .map(a => a.attempted_before_reveal)).toEqual([true, false]));
+  expect(JSON.stringify(state.actions)).not.toContain('my private');
+});
+
+it('presents past answers in their original version and sends the quiz that was displayed', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.personal.set('m1', { quiz_history: [
+    { score: 0, created_at: '2026-10-01T12:00:00Z' },
+    { version: 'abc123456', score: 50, version_attempt: 1, created_at:'2026-10-02T12:00:00Z',
+      items: [{ question:'Old wording', chosen:'bad', correct:'good', matched:false }] },
+  ] });
+  renderJourney(<ModuleViewer />, '/courses/c1/modules/m1', '/courses/:courseId/modules/:moduleId');
+  fireEvent.click(await screen.findByRole('button', { name: /^Quiz/ }));
+  fireEvent.click(await screen.findByText('Attempt history'));
+  expect(screen.getByText(/Version unavailable/)).toBeVisible();
+  expect(screen.getByText('Old wording')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '6' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit Quiz' }));
+  await waitFor(() => expect(state.actions.find(a => a.action === 'submit_quiz')?.quiz_snapshot)
+    .toEqual(makeModule().quiz?.questions));
+  expect(await screen.findByText(/Review tomorrow/)).toBeInTheDocument();
+});
+
+const mountLesson = (prepare?: Parameters<typeof renderJourney>[3]) =>
+  renderJourney(<ModuleViewer />, '/courses/c1/modules/m1', '/courses/:courseId/modules/:moduleId', prepare);
+
+it.each([false, true])('binds quiz answers to the displayed version across refetch (submitted=%s)', async submitted => {
+  const state = installJourneyApi([makeModule()]);
+  const client = mountLesson();
+  fireEvent.click(await screen.findByRole('button', { name: 'Quiz (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: '5' }));
+  if (submitted) {
+    fireEvent.click(screen.getByText('Submit Quiz'));
+    await screen.findByText('Score: 100%');
+  }
+  state.modules[0].quiz!.questions[0] = { question: 'Three plus two?', options: ['6', '5'], correct_index: 1 };
+  state.modules[0].title = 'Changed module';
+  await client.invalidateQueries({ queryKey: ['module', 'c1', 'm1'] });
+  await screen.findByText('Changed module');
+  expect(screen.getByText('1. Two plus three?')).toBeInTheDocument();
+  if (submitted) {
+    expect(screen.getByText('Score: 100%')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry Quiz'));
+  } else {
+    expect(screen.getByText('Submit Quiz')).toBeDisabled();
+    fireEvent.click(screen.getByText('Reload the current quiz'));
+  }
+  await screen.findByText('1. Three plus two?');
+  expect(screen.getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+it.each(['direct', 'retry', 'finish'])('retires only the conflicting quiz on %s', async recovery => {
+  const state = installJourneyApi([makeModule()]);
+  const originalFetch = globalThis.fetch;
+  let submissions = 0;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.body && JSON.parse(String(init.body)).action === 'submit_quiz') {
+      const offline = ++submissions === 1 && recovery !== 'direct';
+      return new Response(JSON.stringify({ detail: 'Changed' }), { status: offline ? 500 : 409 });
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  if (recovery === 'direct') {
+    state.failReview = true;
+    fireEvent.click(await screen.findByText('Flashcards (2)'));
+    fireEvent.click(screen.getByText('First question'));
+    await screen.findByText('Retry study save');
+    state.failReview = false;
+  }
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  if (recovery !== 'direct') {
+    await screen.findByText('Retry study save');
+    fireEvent.click(screen.getByText(recovery === 'retry' ? 'Retry study save' : 'Finish'));
+  }
+  await screen.findByText('Reload the current quiz');
+  expect(screen.queryByText(/Save your previous quiz attempt/)).not.toBeInTheDocument();
+  if (recovery === 'direct') {
+    fireEvent.click(screen.getByText('Retry study save'));
+    await waitFor(() => expect(state.progress.get('m1')?.reviews).toBe(1));
+  }
+  expect(screen.queryByText('Retry study save')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Finish'));
+  await screen.findByText('Course saved');
+  expect(submissions).toBe(recovery === 'direct' ? 1 : 2);
+});
+
+it('withholds cached history on re-entry until permission is verified', async () => {
+  installJourneyApi([makeModule()]);
+  const originalFetch = globalThis.fetch;
+  let deny!: () => void;
+  const pending = new Promise<void>(resolve => { deny = resolve; });
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/progress/modules/c1/m1')) {
+      await pending;
+      return new Response('{}', { status: 403 });
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson(client => {
+    client.setQueryData(['module', 'c1', 'm1'], makeModule());
+    client.setQueryData(['progress', 'modules', 'c1', 'm1'], { quiz_history: [{ score: 100, items: [{question:'Old key'}] }] });
+  });
+  await screen.findByText('Lesson m1');
+  expect(screen.queryByText('Attempt history')).not.toBeInTheDocument();
+  deny();
+  await screen.findByText(/Could not load saved study state/);
+  expect(screen.queryByText('Old key')).not.toBeInTheDocument();
+});
+
+it('reveals a solution without replaying an earlier draft over another tab', async () => {
+  const lesson = makeModule();
+  lesson.sandbox = { language: 'python', starter_code: '', solution_code: 'print(5)' };
+  const state = installJourneyApi([lesson]);
+  mountLesson();
+  fireEvent.click(await screen.findByText('Practice'));
+  fireEvent.change(await screen.findByLabelText('Practice code'), { target: { value: 'print(7)' } });
+  await waitFor(() => expect(state.personal.get('m1')?.practice_code).toBe('print(7)'));
+  state.personal.set('m1', { practice_code: 'print(8)' });
+  fireEvent.click(screen.getByText('Solution'));
+  await waitFor(() => expect(state.actions.at(-1)?.solution_seen).toBe(true));
+  expect(state.actions.at(-1)).toEqual({ action: 'save_state', event_id: expect.any(String), solution_seen: true });
+  expect(state.personal.get('m1')?.practice_code).toBe('print(8)');
+});
+
+it('keeps retry locked until both generation and the personal question save settle', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  let finishGeneration!: () => void;
+  let finishSave!: () => void;
+  const generation = new Promise<void>(resolve => { finishGeneration = resolve; });
+  const saving = new Promise<void>(resolve => { finishSave = resolve; });
+  const originalFetch = globalThis.fetch;
+  const saveStarted = vi.fn();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/generate/quiz')) await generation;
+    if (init?.body && JSON.parse(String(init.body)).append_quiz_questions) {
+      saveStarted();
+      await saving;
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  const generate = await screen.findByRole('button', { name: 'Generate More Questions' });
+  fireEvent.click(generate);
+  const retry = screen.getByRole('button', { name: 'Retry Quiz' });
+  expect(retry).toBeDisabled();
+  expect(generate).toBeDisabled();
+  finishGeneration();
+  await waitFor(() => expect(saveStarted).toHaveBeenCalledOnce());
+  expect(retry).toBeDisabled();
+  expect(generate).toBeDisabled();
+  expect(screen.queryByText('2. Extra question?')).not.toBeInTheDocument();
+  finishSave();
+  await screen.findByText('2. Extra question?');
+  expect(screen.getByRole('button', { name: '5' })).toBeEnabled();
+});
+
+it('holds generated questions for retry without charging twice or publishing an unsaved quiz', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  state.failPersonal = true;
+  const originalFetch = globalThis.fetch;
+  const generate = vi.fn();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/generate/quiz')) generate();
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  fireEvent.click(await screen.findByText('Generate More Questions'));
+  await screen.findByText('Retry study save');
+  expect(screen.getByText('Score: 100%')).toBeVisible();
+  expect(screen.queryByText('2. Extra question?')).not.toBeInTheDocument();
+  for (const name of ['Finish', 'Retry Quiz', 'Generate More Questions']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled();
+  }
+  state.failPersonal = false;
+  fireEvent.click(screen.getByText('Retry study save'));
+  await screen.findByText('2. Extra question?');
+  expect(screen.getByText('Finish')).toBeEnabled();
+  expect(generate).toHaveBeenCalledOnce();
+  const saves = state.actions.filter(a => a.append_quiz_questions);
+  expect(saves).toHaveLength(2);
+  expect(saves[0]).toEqual(saves[1]);
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Yes'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  await screen.findByText('Score: 100%');
+  expect(state.actions.at(-1)?.quiz_snapshot).toHaveLength(2);
+});
+
+it('uses the server list when a lost question save is replayed after a second tab appends', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  const originalFetch = globalThis.fetch;
+  const first = { question: 'Extra question?', options: ['Yes', 'No'], correct_index: 0 };
+  const second = { ...first, question: 'Other tab?' };
+  let writes = 0;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const data = init?.body && JSON.parse(String(init.body));
+    if (data?.append_quiz_questions) {
+      state.personal.set('m1', { extra_quiz_questions: [first, second] });
+      if (++writes === 1) throw new Error('Response lost');
+      return new Response(JSON.stringify(state.personal.get('m1')));
+    }
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  fireEvent.click(await screen.findByText('Generate More Questions'));
+  fireEvent.click(await screen.findByText('Retry study save'));
+  await screen.findByText('3. Other tab?');
+  expect(screen.getByText('2. Extra question?')).toBeVisible();
+  expect(writes).toBe(2);
+});

@@ -12,17 +12,22 @@ import type {
   TopicMasteryResponse,
 } from '../types';
 
-export type ModuleProgressAction = 'start' | 'complete' | 'read_content' | 'review_flashcard' | 'submit_quiz' | 'practice' | 'save_state';
+export type ModuleProgressAction = 'start' | 'complete' | 'read_content' | 'review_flashcard' | 'submit_quiz' | 'practice' | 'save_state' | 'recall';
 
 export interface UpdateModuleProgressRequest {
   action: ModuleProgressAction;
   event_id?: string;
   flashcard_id?: string;
+  quiz_snapshot?: QuizQuestionData[];
+  review_id?: string;
+  attempted_before_reveal?: boolean;
+  recall_outcome?: 'again' | 'remembered';
+  solution_seen?: boolean;
   time_spent_seconds?: number;
   quiz_answers?: Record<string, number>;
   practice_code?: string;
-  practice_result?: { success: boolean; output?: string; error?: string };
-  extra_quiz_questions?: QuizQuestionData[];
+  practice_result?: { success: boolean; output?: string; error?: string; output_matches?: boolean; solution_seen?: boolean };
+  append_quiz_questions?: QuizQuestionData[];
   quiz_score?: number;
   time_spent_minutes?: number;
 }

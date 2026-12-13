@@ -1,5 +1,7 @@
 # Coursekind user journeys and UI validation catalog
 
+For the December 2026 baseline, see the [full journey catalog](product/journey-catalog.md) and [customer goals, learning research and proposed walkthroughs](product/learning-journeys.md). The October acceptance criteria below retain their original IDs.
+
 Last reviewed: 2026-10-26 against the repaired baseline and its regression suites.
 
 This is the acceptance catalog for the 40 active baseline browser tests; AI-06 is deferred in `frontend/e2e`. It combines the product owner's description with the current screens and code. The intended outcome is that a person can author learning material, combine it into a goal, share it, study it, and see their progress and the usefulness of their contributions.

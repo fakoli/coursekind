@@ -2,6 +2,7 @@ import { Play, Loader2, Trash2 } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import { executeCode, type ExecutionResult } from '../../services/codeExecution';
 import type { SandboxLanguage, SandboxData } from '../../types';
+import { OutputFeedback } from './CodeSandbox';
 
 interface SandboxTabProps {
   sandbox: SandboxData | null;
@@ -16,7 +17,8 @@ const DEFAULT_SANDBOX: SandboxData = {
 };
 
 export function SandboxTab({ sandbox, onChange }: SandboxTabProps) {
-  const [testResult, setTestResult] = useState<ExecutionResult | null>(null);
+  const [lastTest, setLastTest] = useState<{ sandbox: SandboxData; result: ExecutionResult } | null>(null);
+  const testResult = lastTest?.sandbox === sandbox ? lastTest.result : null;
   const [isTesting, setIsTesting] = useState(false);
   const [testingType, setTestingType] = useState<'starter' | 'solution' | null>(null);
 
@@ -63,18 +65,19 @@ export function SandboxTab({ sandbox, onChange }: SandboxTabProps) {
       const code = type === 'starter' ? currentSandbox.starter_code : currentSandbox.solution_code;
       if (!code?.trim()) return;
 
+      setLastTest(null);
       setIsTesting(true);
       setTestingType(type);
       try {
         const result = await executeCode(code, currentSandbox.language);
-        setTestResult(result);
+        setLastTest({ sandbox: currentSandbox, result });
       } catch (err) {
-        setTestResult({
+        setLastTest({ sandbox: currentSandbox, result: {
           success: false,
           output: '',
           error: err instanceof Error ? err.message : 'Unknown error',
           executionTime: 0,
-        });
+        } });
       } finally {
         setIsTesting(false);
         setTestingType(null);
@@ -184,6 +187,25 @@ export function SandboxTab({ sandbox, onChange }: SandboxTabProps) {
         />
       </div>
 
+      <div>
+        <label htmlFor="practice-expected-output" className="block text-sm font-medium text-gray-700 mb-2">
+          Expected output <span className="font-normal text-gray-500">(optional)</span>
+        </label>
+        <textarea
+          id="practice-expected-output"
+          aria-describedby="practice-expected-help"
+          value={currentSandbox.expected_output ?? ''}
+          maxLength={16000}
+          onChange={(e) => onChange({ ...currentSandbox, expected_output: e.target.value || undefined })}
+          rows={3}
+          spellCheck={false}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+        />
+        <p id="practice-expected-help" className="mt-1 text-sm text-gray-600">
+          Paste the output learners should see. Spaces and indentation count. Leave blank for open practice.
+        </p>
+      </div>
+
       {/* Solution Code */}
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -231,6 +253,7 @@ export function SandboxTab({ sandbox, onChange }: SandboxTabProps) {
               </pre>
             )}
           </div>
+          {testResult.success && <OutputFeedback result={testResult} expected={currentSandbox.expected_output} />}
         </div>
       )}
     </div>

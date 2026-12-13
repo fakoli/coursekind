@@ -20,6 +20,15 @@ class QuizQuestionData(BaseModel):
     options: list[str] = Field(..., min_length=2, max_length=6)
     correct_index: int = Field(..., ge=0)
     explanation: str | None = None
+    objective: str | None = Field(None, max_length=200, exclude_if=lambda value: value is None)
+    review_prompt: str | None = Field(None, max_length=2000, exclude_if=lambda value: value is None)
+    review_answer: str | None = Field(None, max_length=2000, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def paired_follow_up(self):
+        if bool((self.review_prompt or "").strip()) != bool((self.review_answer or "").strip()):
+            raise ValueError("A follow-up needs both a question and an answer")
+        return self
 
 
 class QuizData(BaseModel):
@@ -33,6 +42,9 @@ class SandboxData(BaseModel):
 
     language: Literal["python", "javascript"] = "python"
     starter_code: str = ""
+    expected_output: str | None = Field(
+        None, max_length=16000, exclude_if=lambda value: value is None
+    )
     solution_code: str | None = None
     instructions: str | None = None
 

@@ -209,8 +209,16 @@ export interface ModuleProgress extends Omit<ModuleProgressStatus, 'module_title
   reviewed_card_ids: string[];
   practice_code: string | null;
   extra_quiz_questions: QuizQuestionData[];
-  quiz_history: { score: number; answers: Record<string, number>; created_at: string }[];
-  practice_history: { code: string; result: { success: boolean; output?: string; error?: string }; created_at: string }[];
+  solution_seen?: boolean;
+  quiz_history: {
+    score: number;
+    answers: Record<string, number>;
+    created_at: string;
+    version?: string;
+    version_attempt?: number;
+    items?: { question: string; chosen: string; correct: string; matched: boolean }[];
+  }[];
+  practice_history: { code: string; result: { success: boolean; output?: string; error?: string; output_matches?: boolean; solution_seen?: boolean }; created_at: string }[];
 }
 
 export interface CourseProgressStatus {
@@ -261,7 +269,7 @@ export interface DashboardStats {
   last_activity_date: string | null;
 }
 
-export type ActivityType = 'module_started' | 'module_completed' | 'quiz_submitted' | 'content_read' | 'flashcard_reviewed' | 'practice';
+export type ActivityType = 'module_started' | 'module_completed' | 'quiz_submitted' | 'content_read' | 'flashcard_reviewed' | 'practice' | 'recall';
 
 export interface RecentActivity {
   id: string;
@@ -293,7 +301,21 @@ export interface NextUpItem {
   reason: string;
 }
 
+export interface DueReview {
+  id: string;
+  course_id: string;
+  module_id: string;
+  module_title: string;
+  course_title: string;
+  prompt: string;
+  answer: string;
+  explanation?: string | null;
+  alternate: boolean;
+  due_at: string;
+}
+
 export interface NextUpResponse {
+  review?: DueReview | null;
   items: NextUpItem[];
 }
 
@@ -517,6 +539,9 @@ export interface FlashcardData {
 }
 
 export interface QuizQuestionData {
+  objective?: string;
+  review_prompt?: string;
+  review_answer?: string;
   question: string;
   options: string[];
   correct_index: number;
@@ -530,6 +555,7 @@ export interface QuizData {
 export type SandboxLanguage = 'python' | 'javascript';
 
 export interface SandboxData {
+  expected_output?: string | null;
   language: SandboxLanguage;
   starter_code: string;
   solution_code?: string;

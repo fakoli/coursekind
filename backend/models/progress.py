@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from models.module import QuizQuestionData
 
@@ -43,6 +43,8 @@ class ModuleProgress(BaseModel):
     extra_quiz_questions: list[QuizQuestionData] = Field(default_factory=list)
     quiz_history: list[dict] = Field(default_factory=list)
     practice_history: list[dict] = Field(default_factory=list)
+    recall_history: list[dict] = Field(default_factory=list)
+    solution_seen: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -58,16 +60,41 @@ class ModuleProgressCreate(BaseModel):
         "submit_quiz",
         "practice",
         "save_state",
+        "recall",
     ]
     quiz_score: float | None = Field(None, ge=0, le=100)
     time_spent_minutes: float = Field(0, ge=0, le=30)
     time_spent_seconds: float = Field(0, ge=0, le=1800)
     event_id: str | None = Field(None, min_length=1, max_length=200)
     flashcard_id: str | None = None
+    attempted_before_reveal: bool | None = Field(None, exclude_if=lambda value: value is None)
+    review_id: str | None = Field(None, exclude_if=lambda value: value is None)
+    recall_outcome: Literal["remembered", "again"] | None = Field(
+        None, exclude_if=lambda value: value is None
+    )
+    quiz_snapshot: list[QuizQuestionData] | None = Field(
+        None, exclude_if=lambda value: value is None
+    )
+    solution_seen: bool | None = Field(None, exclude_if=lambda value: value is None)
     quiz_answers: dict[str, int] | None = None
     practice_code: str | None = None
     practice_result: dict | None = None
     extra_quiz_questions: list[QuizQuestionData] | None = None
+    append_quiz_questions: list[QuizQuestionData] | None = Field(
+        None, min_length=1, exclude_if=lambda value: value is None
+    )
+
+    @model_validator(mode="after")
+    def validate_question_append(self):
+        if self.append_quiz_questions is not None and (
+            self.action != "save_state"
+            or not self.event_id
+            or self.extra_quiz_questions is not None
+            or self.practice_code is not None
+            or self.solution_seen is not None
+        ):
+            raise ValueError("Append questions in a separate save with an event ID")
+        return self
 
 
 class CourseProgressStatus(BaseModel):
@@ -143,6 +170,7 @@ class RecentActivity(BaseModel):
         "quiz_submitted",
         "content_read",
         "flashcard_reviewed",
+        "recall",
         "practice",
     ]
     module_id: str | None = None
@@ -173,10 +201,24 @@ class NextUpItem(BaseModel):
     reason: str  # e.g., "Continue where you left off", "Next in path"
 
 
+class DueReview(BaseModel):
+    id: str
+    course_id: str
+    course_title: str
+    module_id: str
+    module_title: str
+    prompt: str
+    answer: str
+    explanation: str | None = None
+    alternate: bool
+    due_at: datetime
+
+
 class NextUpResponse(BaseModel):
     """Recommended next steps."""
 
     items: list[NextUpItem]
+    review: DueReview | None = None
 
 
 # Legacy models kept for backward compatibility with session tracking

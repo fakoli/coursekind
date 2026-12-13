@@ -1,16 +1,23 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Play, RotateCcw, Eye, EyeOff, Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { Play, RotateCcw, Eye, EyeOff, Loader2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { executeCode, type ExecutionResult } from '../../services/codeExecution';
+import { executeCode, outputMatches, type ExecutionResult } from '../../services/codeExecution';
 import type { SandboxData } from '../../types';
+
+interface PracticeResult extends ExecutionResult {
+  output_matches?: boolean;
+  solution_seen: boolean;
+}
 
 interface CodeSandboxProps {
   sandbox: SandboxData;
   readOnly?: boolean;
   onCodeChange?: (code: string) => void;
   savedCode?: string;
-  onExecuted?: (code: string, result: ExecutionResult) => Promise<void>;
+  solutionSeen?: boolean;
+  onSolutionRevealed?: () => void;
+  onExecuted?: (code: string, result: PracticeResult) => Promise<void>;
 }
 
 export function CodeSandbox({
@@ -18,13 +25,18 @@ export function CodeSandbox({
   readOnly = false,
   onCodeChange,
   savedCode,
+  solutionSeen = false,
+  onSolutionRevealed,
   onExecuted,
 }: CodeSandboxProps) {
   const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => () => running.current?.abort(), [sandbox.language, sandbox.expected_output]);
   const [code, setCode] = useState(savedCode ?? sandbox.starter_code);
   const [isRunning, setIsRunning] = useState(false);
-  const [result, setResult] = useState<ExecutionResult | null>(null);
+  const [lastRun, setLastRun] = useState<{ sandbox: SandboxData; result: PracticeResult } | null>(null);
+  const result = lastRun && lastRun.sandbox.language === sandbox.language
+    && lastRun.sandbox.expected_output === sandbox.expected_output ? lastRun.result : null;
+  const [revealed, setRevealed] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
 
   // The parent keys this editor by module and waits for saved state before
@@ -32,6 +44,7 @@ export function CodeSandbox({
   const handleCodeChange = useCallback(
     (value: string) => {
       setCode(value);
+      setLastRun(null);
       onCodeChange?.(value);
     },
     [onCodeChange]
@@ -41,26 +54,34 @@ export function CodeSandbox({
     const controller = new AbortController();
     running.current = controller;
     setIsRunning(true);
+    setLastRun(null);
     try {
       const executionResult = await executeCode(code, sandbox.language, controller.signal);
       if (controller.signal.aborted) return;
-      setResult(executionResult);
-      await onExecuted?.(code, executionResult);
+      const result: PracticeResult = {
+        ...executionResult,
+        output_matches: outputMatches(executionResult, sandbox.expected_output),
+        solution_seen: solutionSeen || revealed,
+      };
+      setLastRun({ sandbox, result });
+      await onExecuted?.(code, result);
     } catch (err) {
-      setResult({
+      if (controller.signal.aborted) return;
+      setLastRun({ sandbox, result: {
+        solution_seen: solutionSeen || revealed,
         success: false,
         output: '',
         error: err instanceof Error ? err.message : 'Unknown error',
         executionTime: 0,
-      });
+      } });
     } finally {
       setIsRunning(false);
     }
-  }, [code, sandbox.language, onExecuted]);
+  }, [code, sandbox, solutionSeen, revealed, onExecuted]);
 
   const handleReset = useCallback(() => {
     setCode(sandbox.starter_code);
-    setResult(null);
+    setLastRun(null);
     onCodeChange?.(sandbox.starter_code);
   }, [sandbox.starter_code, onCodeChange]);
 
@@ -96,7 +117,7 @@ export function CodeSandbox({
             </button>
             <button
               onClick={handleRun}
-              disabled={isRunning}
+              disabled={isRunning || !code.trim()}
               className="flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap px-3 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:bg-gray-400 rounded transition-colors"
             >
               {isRunning ? (
@@ -128,11 +149,9 @@ export function CodeSandbox({
             <span className="text-sm font-medium text-gray-700">Output</span>
             {result && (
               <div className="flex items-center gap-2">
-                {result.success ? (
-                  <CheckCircle className="w-4 h-4 text-green-600" />
-                ) : (
-                  <XCircle className="w-4 h-4 text-red-600" />
-                )}
+                {!result.success && <XCircle className="w-4 h-4 text-red-600" />}
+                {result.output_matches === true && <CheckCircle className="w-4 h-4 text-green-600" />}
+                {result.output_matches === false && <AlertCircle className="w-4 h-4 text-amber-700" />}
                 <span className="text-xs text-gray-500">
                   {result.executionTime.toFixed(0)}ms
                 </span>
@@ -161,6 +180,9 @@ export function CodeSandbox({
               </span>
             )}
           </div>
+          {!isRunning && result?.success && (
+            <OutputFeedback result={result} expected={sandbox.expected_output} />
+          )}
         </div>
       </div>
 
@@ -168,7 +190,12 @@ export function CodeSandbox({
       {sandbox.solution_code && (
         <div className="border border-gray-300 rounded-lg overflow-hidden">
           <button
-            onClick={() => setShowSolution(!showSolution)}
+            aria-expanded={showSolution}
+            onClick={() => {
+              setShowSolution(!showSolution);
+              if (!revealed && !solutionSeen) onSolutionRevealed?.();
+              setRevealed(true);
+            }}
             className="flex items-center justify-between w-full bg-gray-100 px-4 py-2 hover:bg-gray-200 transition-colors"
           >
             <span className="text-sm font-medium text-gray-700">Solution</span>
@@ -203,5 +230,25 @@ export function CodeSandbox({
         </div>
       )}
     </div>
+  );
+}
+
+export function OutputFeedback({ result, expected }: { result: ExecutionResult; expected?: string | null }) {
+  const matches = 'output_matches' in result ? result.output_matches : outputMatches(result, expected);
+  if (matches === false) {
+    return (
+      <div role="status" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <p className="font-medium">The code ran, but the output doesn’t match.</p>
+        <p className="mt-1">Compare your result with the expected output.</p>
+        <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">{expected}</pre>
+      </div>
+    );
+  }
+  return (
+    <p role="status" className={`px-4 py-3 text-sm ${matches ? 'bg-green-50 text-green-900' : 'bg-gray-50 text-gray-700'}`}>
+      {matches ? 'Output matches the expected result.'
+        : result.outputState === 'truncated' ? 'Output truncated. Try printing a shorter result to check it.'
+        : 'Code ran. No expected output was set for this exercise.'}
+    </p>
   );
 }

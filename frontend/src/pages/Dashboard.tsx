@@ -1,9 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../components/common/AuthContext';
 import { StreakDisplay } from '../components/dashboard/StreakDisplay';
 import { ActionCard } from '../components/dashboard/ActionCard';
 import { StatsGrid } from '../components/dashboard/StatsGrid';
 import { RecentActivityFeed } from '../components/dashboard/RecentActivityFeed';
+import { Button } from '../components/common/Button';
+import { ReviewPanel } from '../components/dashboard/ReviewPanel';
 import { NextUpPanel } from '../components/dashboard/NextUpPanel';
 import {
   useDashboardStats,
@@ -11,11 +14,35 @@ import {
   useNextUp,
 } from '../hooks/useProgress';
 
+const reviewNotice = {
+  again: 'Review saved. Come back tomorrow to practice this again.',
+  remembered: 'Review saved. Your quiz score stays the same.',
+  unavailable: 'This review is no longer available.',
+};
+
 export function Dashboard() {
   const { user } = useAuthContext();
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
   const { data: activityData, isLoading: activityLoading } = useRecentActivity(10);
-  const { data: nextUpData, isLoading: nextUpLoading } = useNextUp(3);
+  const {
+    data: nextUpData, isFetchedAfterMount,
+    isFetching, isError, refetch,
+  } = useNextUp(3);
+  const [notice, setNotice] = useState<{ id: string; message: string }>();
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  // Dashboard queries can stay fresh for five minutes. Confirm current access
+  // before redisplaying a review from another visit.
+  useEffect(() => {
+    if (!isFetchedAfterMount && !isFetching) void refetch({ cancelRefetch: false });
+  }, [isFetchedAfterMount, isFetching, refetch]);
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
+
+  const current = isFetchedAfterMount && !isError ? nextUpData : null;
+  const review = current?.review;
 
   if (statsLoading) {
     return (
@@ -49,16 +76,37 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Continue Learning - prominent CTA */}
-      {!nextUpLoading && (
-        <NextUpPanel items={nextUpData?.items ?? []} />
+      {current && <NextUpPanel items={current.items ?? []} />}
+      {isError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-gray-700">
+          Could not load your next lessons or reviews.
+          <Button variant="secondary" isLoading={isFetching} onClick={() => void refetch()}>
+            Retry loading
+          </Button>
+        </div>
+      )}
+
+      {notice && (
+        <p ref={noticeRef} role="status" tabIndex={-1} className="scroll-mt-20 rounded-xl bg-indigo-50 p-4 text-indigo-900">
+          {notice.message}
+        </p>
+      )}
+      {review && review.id !== notice?.id && (
+        <ReviewPanel
+          key={`${user?.id}:${review.id}`}
+          review={review}
+          onDone={outcome => {
+            setNotice({ id: review.id, message: reviewNotice[outcome] });
+            if (outcome === 'unavailable') void refetch();
+          }}
+        />
       )}
 
       {/* Stats Grid */}
       {stats && <StatsGrid stats={stats} />}
 
       {/* Two-column layout: Activity feed and Action cards */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {!activityLoading && (
             <RecentActivityFeed activities={activityData?.activities ?? []} />

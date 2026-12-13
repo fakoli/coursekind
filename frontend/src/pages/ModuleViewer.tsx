@@ -21,6 +21,8 @@ import { CodeSandbox } from '../components/module-editor/CodeSandbox';
 import { useModule, useModules } from '../hooks/useModules';
 import { useCourse } from '../hooks/useCourses';
 import { useUpdateModuleProgress, useModuleProgress } from '../hooks/useProgress';
+import { RecallPrompt } from '../components/flashcards/RecallPrompt';
+import { ApiError } from '../api/client';
 import { useActiveStudyTime } from '../hooks/useActiveStudyTime';
 import type { ExecutionResult } from '../services/codeExecution';
 import type { UpdateModuleProgressRequest } from '../api/progress';
@@ -58,12 +60,15 @@ function StudyModule() {
   const [requestedTab, setActiveTab] = useState<ViewTab>('content');
   const [currentFlashcardIndex, setCurrentFlashcardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [guess, setGuess] = useState({ card: '', text: '' });
+  const [quizConflict, setQuizConflict] = useState(false);
+  const [attemptQuestions, setAttemptQuestions] = useState<QuizQuestionData[] | null>(null);
+  const [solutionRevealed, setSolutionRevealed] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizSubmissionPending, setQuizSubmissionPending] = useState(false);
   const [submittedQuizAnswers, setSubmittedQuizAnswers] = useState<Record<number, number> | null>(null);
   const [flashcardFilter, setFlashcardFilter] = useState<FilterType>('all');
-  const [localExtraQuestions, setExtraQuizQuestions] = useState<QuizQuestionData[] | null>(null);
   const [localPracticeCode, setLocalPracticeCode] = useState<string | null>(null);
   const [failedStudyActions, setFailedStudyActions] = useState(new Map<string, UpdateModuleProgressRequest>());
   const hasFailedQuiz = [...failedStudyActions.values()].some(action => action.action === 'submit_quiz');
@@ -79,16 +84,21 @@ function StudyModule() {
   const takeStudyTime = useActiveStudyTime();
 
   const { data: courseData } = useCourse(courseId || '');
-  const { data: module, isLoading, error } = useModule(courseId || '', moduleId || '');
+  const { data: module, isLoading, error, refetch: refreshModule, isFetchedAfterMount: moduleChecked } = useModule(courseId || '', moduleId || '');
   const { data: modules } = useModules(courseId || '');
   const updateProgress = useUpdateModuleProgress();
-  const { data: personal, isLoading: personalLoading, error: personalError } = useModuleProgress(courseId || '', moduleId || '');
-  const extraQuizQuestions = useMemo(() => localExtraQuestions ?? personal?.extra_quiz_questions ?? [], [localExtraQuestions, personal?.extra_quiz_questions]);
+  const {
+    data: saved, isLoading: personalLoading, error: personalError,
+    isFetchedAfterMount: progressChecked, refetch: refreshProgress,
+  } = useModuleProgress(courseId || '', moduleId || '');
+  // A shared course can be revoked while this page is unmounted.
+  const personal = progressChecked && !personalError ? saved : undefined;
   const { mutateAsync: mutateProgress } = updateProgress;
   const saveAction = useCallback(async (key: string, data: UpdateModuleProgressRequest) => {
     let request = eventRequests.current.get(key);
     if (!request) {
-      request = { ...data, event_id: crypto.randomUUID(), time_spent_seconds: takeStudyTime() };
+      request = { ...data, event_id: crypto.randomUUID() };
+      if (data.action !== 'save_state') request.time_spent_seconds = takeStudyTime();
       eventRequests.current.set(key, request);
     }
     unsavedStudyActions.current.set(key, request);
@@ -98,7 +108,16 @@ function StudyModule() {
       setFailedStudyActions(previous => { const next = new Map(previous); next.delete(key); return next; });
       return result;
     } catch (error) {
-      setFailedStudyActions(previous => new Map(previous).set(key, request));
+      if (request.action === 'submit_quiz' && error instanceof ApiError && error.status === 409) {
+        // The server rejected this exact version. Retrying cannot commit it.
+        eventRequests.current.delete(key);
+        unsavedStudyActions.current.delete(key);
+        setFailedStudyActions(previous => { const next = new Map(previous); next.delete(key); return next; });
+        quizEncounterKey.current = null;
+        setQuizConflict(true);
+      } else {
+        setFailedStudyActions(previous => new Map(previous).set(key, request));
+      }
       throw error;
     }
   }, [courseId, moduleId, mutateProgress, takeStudyTime]);
@@ -108,11 +127,15 @@ function StudyModule() {
     } catch { showError('Could not save your example run. Please try again.'); }
   }, [saveAction, showError]);
   const savePersonal = async (data: UpdateModuleProgressRequest) => {
-    personalDraft.current = { ...personalDraft.current, ...data, action: 'save_state' };
+    const draft: UpdateModuleProgressRequest = { ...personalDraft.current, ...data, action: 'save_state' };
+    personalDraft.current = draft;
     try {
-      await updateProgress.mutateAsync({ courseId: courseId!, moduleId: moduleId!, data: { ...personalDraft.current } });
-      setPersonalSaveError(false);
-    } catch { setPersonalSaveError(true); }
+      await updateProgress.mutateAsync({ courseId: courseId!, moduleId: moduleId!, data: { ...draft } });
+      if (personalDraft.current === draft) {
+        personalDraft.current = { action: 'save_state' };
+        setPersonalSaveError(false);
+      }
+    } catch { if (personalDraft.current === draft) setPersonalSaveError(true); }
   };
   const retryFailedStudySave = async () => {
     const failed = failedStudyAction;
@@ -121,6 +144,7 @@ function StudyModule() {
     if (isQuiz) setQuizSubmissionPending(true);
     try {
       await saveAction(failed.key, failed.data);
+      if (failed.data.append_quiz_questions) resetQuiz();
       if (isQuiz && failed.key === quizEncounterKey.current) {
         const snapshot = Object.fromEntries(
           Object.entries(failed.data.quiz_answers ?? {}).map(([index, answer]) => [Number(index), answer]),
@@ -130,7 +154,7 @@ function StudyModule() {
         setQuizSubmitted(true);
       }
     } catch {
-      // The existing failed action and its idempotency key remain available.
+      // saveAction keeps transient failures available and retires version conflicts.
     } finally {
       if (isQuiz) setQuizSubmissionPending(false);
     }
@@ -142,7 +166,10 @@ function StudyModule() {
   const rateFlashcard = useRateFlashcard();
 
   // Quiz generation hook
-  const { generateMoreQuizQuestions, isPendingQuiz } = useModuleGeneration();
+  const { generateMoreQuizQuestions } = useModuleGeneration();
+  const [extendingQuiz, setExtendingQuiz] = useState(false);
+  const unsavedQuestions = [...failedStudyActions.values()].some(action => action.append_quiz_questions);
+  const extensionPending = extendingQuiz || unsavedQuestions;
 
   // Create a map of flashcard index to rating for quick lookup
   const ratingsMap = useMemo(() => {
@@ -159,10 +186,35 @@ function StudyModule() {
   const pendingFlashcardReviews = useRef(new Map<string, Promise<void>>());
 
   // Combine module quiz questions with extra generated questions
-  const allQuizQuestions = useMemo(() => {
+  const currentQuestions = useMemo(() => {
     const moduleQuestions = module?.quiz?.questions || [];
-    return [...moduleQuestions, ...extraQuizQuestions];
-  }, [module?.quiz?.questions, extraQuizQuestions]);
+    return [...moduleQuestions, ...(personal?.extra_quiz_questions ?? [])];
+  }, [module?.quiz?.questions, personal?.extra_quiz_questions]);
+
+  // React Query replaces data on refetch. Keep both the draft and feedback
+  // bound to the exact question/option order the learner answered.
+  const allQuizQuestions = attemptQuestions ?? currentQuestions;
+  const versionChanged = attemptQuestions !== null &&
+    JSON.stringify(attemptQuestions) !== JSON.stringify(currentQuestions);
+  const quizChanged = quizConflict || (!quizSubmitted && !quizSubmissionPending && versionChanged);
+
+  const resetQuiz = () => {
+    quizEncounterKey.current = null;
+    setAttemptQuestions(null);
+    setQuizAnswers({});
+    setSubmittedQuizAnswers(null);
+    setQuizSubmitted(false);
+    setQuizConflict(false);
+  };
+
+  const reloadQuiz = async () => {
+    const [lesson, progress] = await Promise.all([refreshModule(), refreshProgress()]);
+    if (lesson.isError || progress.isError) {
+      showError('Could not refresh your quiz. Please try again.');
+      return;
+    }
+    resetQuiz();
+  };
 
   const availableTabs: ViewTab[] = [
     ...(module?.content_markdown.trim() ? ['content' as const] : []),
@@ -188,6 +240,10 @@ function StudyModule() {
   }, [module?.flashcards, flashcardFilter, ratingsMap]);
 
   const safeFlashcardIndex = Math.min(currentFlashcardIndex, Math.max(0, filteredFlashcards.length - 1));
+
+  const displayedCard = filteredFlashcards[safeFlashcardIndex];
+  const displayedKey = displayedCard?.id ?? `index:${displayedCard?.originalIndex}`;
+  const guessText = guess.card === displayedKey ? guess.text : '';
 
   // Handle rating a flashcard
   const trackFlashcardReview = (): Promise<void> => {
@@ -222,7 +278,10 @@ function StudyModule() {
     const pending = pendingFlashcardReviews.current.get(encounter.actionKey);
     if (pending) return pending;
     const currentEncounter = encounter;
-    const saved = saveAction(encounter.actionKey, { action: 'review_flashcard', flashcard_id: flashcard.id })
+    const saved = saveAction(encounter.actionKey, {
+      action: 'review_flashcard', flashcard_id: flashcard.id,
+      attempted_before_reveal: Boolean(guessText.trim()),
+    })
       .then(() => { currentEncounter.saved = true; })
       .catch(error => {
         showError('Could not save your flashcard review. Please try again.');
@@ -256,11 +315,12 @@ function StudyModule() {
   // Reset index when filter changes - MUST be before early returns to follow Rules of Hooks
   useEffect(() => {
     setCurrentFlashcardIndex(0);
+    setGuess({ card: '', text: '' });
     setIsFlipped(false);
     flashcardReviewEncounter.current = null;
   }, [flashcardFilter]);
 
-  if (isLoading) {
+  if (isLoading || (!moduleChecked && !error)) {
     return (
       <div className="space-y-6 page-enter">
         <div className="animate-pulse">
@@ -292,6 +352,7 @@ function StudyModule() {
 
   const handleFlashcardNav = (direction: 'prev' | 'next') => {
     setIsFlipped(false);
+    setGuess({ card: '', text: '' });
 
     // Track flashcard review when navigating to next card (indicates user reviewed current card)
     if (direction === 'next') void trackFlashcardReview().catch(() => {});
@@ -306,7 +367,8 @@ function StudyModule() {
   };
 
   const handleQuizAnswer = (questionIndex: number, answerIndex: number) => {
-    if (!quizSubmitted && !quizSubmissionPending) {
+    if (!quizSubmitted && !quizSubmissionPending && !quizChanged) {
+      setAttemptQuestions(allQuizQuestions);
       if (quizAnswers[questionIndex] !== answerIndex) quizEncounterKey.current = null;
       // Editing the draft never deletes or changes a submitted encounter.
       setQuizAnswers({ ...quizAnswers, [questionIndex]: answerIndex });
@@ -314,7 +376,7 @@ function StudyModule() {
   };
 
   const handleQuizSubmit = async () => {
-    if (!courseId || !moduleId || quizSubmissionPending || isCompleting
+    if (!courseId || !moduleId || quizSubmissionPending || quizChanged || isCompleting
       || [...unsavedStudyActions.current.values()].some(action => action.action === 'submit_quiz')) return;
     const snapshot = { ...quizAnswers };
     const score = Math.round(allQuizQuestions.filter((q, i) => snapshot[i] === q.correct_index).length / allQuizQuestions.length * 100);
@@ -322,10 +384,16 @@ function StudyModule() {
     quizEncounterKey.current = encounterKey;
     setQuizSubmissionPending(true);
     try {
-      await saveAction(encounterKey, { action: 'submit_quiz', quiz_score: score, quiz_answers: snapshot });
+      await saveAction(encounterKey, {
+        action: 'submit_quiz', quiz_score: score, quiz_answers: snapshot, quiz_snapshot: allQuizQuestions,
+      });
       setSubmittedQuizAnswers(snapshot);
       setQuizSubmitted(true);
-    } catch { showError('Could not save your quiz. Please try again.'); }
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 409)) {
+        showError('Could not save your quiz. Please try again.');
+      }
+    }
     finally { setQuizSubmissionPending(false); }
   };
 
@@ -340,15 +408,22 @@ function StudyModule() {
   };
 
   const handleGenerateMoreQuestions = async () => {
-    if (!courseId || !moduleId) return;
-    const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
-    if (newQuestions) {
-      const combined = [...extraQuizQuestions, ...newQuestions];
-      setExtraQuizQuestions(combined);
-      await savePersonal({ action: 'save_state', extra_quiz_questions: combined });
-      quizEncounterKey.current = null;
-      setQuizSubmitted(false);
-      // Keep existing answers
+    if (!courseId || !moduleId || extensionPending || isCompleting) return;
+    // A new draft must not start while generation or its follow-up save
+    // can still reset that draft. Publish the expanded set in one render.
+    setExtendingQuiz(true);
+    try {
+      const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
+      if (!newQuestions) return;
+      await saveAction(`questions:${crypto.randomUUID()}`, {
+        action: 'save_state', append_quiz_questions: newQuestions,
+      });
+      resetQuiz();
+    } catch {
+      // Retry the original write without another paid generation.
+      showError('Questions generated but not saved. Use Retry study save.');
+    } finally {
+      setExtendingQuiz(false);
     }
   };
 
@@ -356,7 +431,7 @@ function StudyModule() {
   const currentRating = currentFlashcard ? ratingsMap.get(currentFlashcard.originalIndex) : undefined;
 
   const handleCompleteModule = async () => {
-    if (!courseId || !moduleId || isCompleting || quizSubmissionPending) return;
+    if (!courseId || !moduleId || isCompleting || quizSubmissionPending || extensionPending) return;
     setIsCompleting(true);
     try {
       if (activeTab === 'flashcards') await trackFlashcardReview();
@@ -403,11 +478,34 @@ function StudyModule() {
         )}
       </div>
 
+      {quizChanged && <p role="alert">This quiz changed. <Button disabled={hasFailedQuiz || quizSubmissionPending} onClick={reloadQuiz}>Reload the current quiz</Button></p>}
       {failedStudyAction && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
+      {unsavedQuestions && <p role="status">Your new questions are waiting to be saved. Retry the save to use them without generating again.</p>}
       {personalSaveError && <div role="alert">Could not save your personal changes. <Button onClick={() => savePersonal(personalDraft.current)}>Retry save</Button></div>}
       {personalError && <p role="alert">Could not load saved study state. Reload before editing your personal practice.</p>}
       {personal?.quiz_attempts ? <p>Saved quiz attempts: {personal.quiz_attempts} · Latest score: {personal.quiz_score}%</p> : null}
-      {personal?.quiz_history?.length ? <details><summary>Quiz history</summary><ul>{personal.quiz_history.map((attempt, i) => <li key={i}>{new Date(attempt.created_at).toLocaleString()}: {attempt.score}%</li>)}</ul></details> : null}
+      {personal?.quiz_history?.length ? (
+        <details className="rounded-xl border border-gray-200 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Attempt history</summary>
+          <ol className="space-y-4 mt-3">
+            {personal.quiz_history.map((attempt, i) => (
+              <li key={i} className="break-words">
+                <p className="font-medium">{new Date(attempt.created_at).toLocaleString()} · {attempt.score}%</p>
+                <p className="text-gray-600">{attempt.version
+                  ? `Version ${attempt.version.slice(0, 8)} · ${attempt.version_attempt === 1 ? 'First attempt' : 'Retry ' + ((attempt.version_attempt ?? 1) - 1)}`
+                  : 'Version unavailable'}</p>
+                {attempt.items?.map((item, index) => (
+                  <div key={index} className="border-l-2 border-indigo-200 mt-2 pl-3 whitespace-pre-wrap">
+                    <p>{item.question}</p>
+                    <p>Your answer · {item.chosen}</p>
+                    <p>{item.matched ? 'Correct' : `Correct answer · ${item.correct}`}</p>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
       {/* Tabs */}
       <div className="border-b border-gray-200">
         <nav aria-label="Module study activities" className="collection-tabs activity-tabs">
@@ -531,6 +629,8 @@ function StudyModule() {
                   </Card>
                 </div>
               </button>
+              <RecallPrompt revealed={isFlipped} guess={guessText}
+                onChange={text => setGuess({ card: displayedKey, text })} />
               {isFlipped && <RatingButtons onRate={handleRateFlashcard} currentRating={currentRating} isLoading={rateFlashcard.isPending} />}
 
               <div className="flex items-center gap-4">
@@ -572,25 +672,22 @@ function StudyModule() {
                     Score: {calculateQuizScore()}%
                   </p>
                   <p className="text-gray-600 mt-1">
-                    {calculateQuizScore() >= 70 ? 'Great job!' : 'Keep practicing!'}
+                    {calculateQuizScore() === 100 ? 'All answers correct on this attempt.' :
+                      'Review tomorrow from your dashboard. Missed questions stay scheduled even if you retry now.'}
                   </p>
                   <div className="flex flex-wrap justify-center gap-3 mt-4">
                     <Button
                       variant="secondary"
-                      onClick={() => {
-                        quizEncounterKey.current = null;
-                        setQuizAnswers({});
-                        setSubmittedQuizAnswers(null);
-                        setQuizSubmitted(false);
-                      }}
+                      onClick={resetQuiz}
+                      disabled={extensionPending || isCompleting}
                     >
                       Retry Quiz
                     </Button>
                     {courseData?.course.ai_enabled && (
                       <Button
                         onClick={handleGenerateMoreQuestions}
-                        disabled={isPendingQuiz}
-                        isLoading={isPendingQuiz}
+                        disabled={extensionPending || isCompleting}
+                        isLoading={extendingQuiz}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
                         Generate More Questions
@@ -605,7 +702,7 @@ function StudyModule() {
           {allQuizQuestions.map((question, qIndex) => (
             <Card key={qIndex}>
               <CardContent>
-                <p className="font-medium mb-4">
+                <p className="font-medium mb-4 whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {qIndex + 1}. {question.question}
                 </p>
                 <div className="space-y-2">
@@ -632,16 +729,21 @@ function StudyModule() {
                         key={oIndex}
                         aria-pressed={quizAnswers[qIndex] === oIndex}
                         onClick={() => handleQuizAnswer(qIndex, oIndex)}
-                        className={`w-full text-left p-3 rounded-lg border transition-colors ${optionClass}`}
-                        disabled={quizSubmitted || quizSubmissionPending}
+                        className={`w-full text-left p-3 rounded-lg border transition-colors whitespace-pre-wrap [overflow-wrap:anywhere] ${optionClass}`}
+                        disabled={quizSubmitted || quizSubmissionPending || quizChanged}
                       >
                         {option}
                       </button>
                     );
                   })}
                 </div>
+                {quizSubmitted && submittedQuizAnswers?.[qIndex] !== question.correct_index && (
+                  <p className="mt-3 text-sm text-gray-800">
+                    Correct answer · {question.options[question.correct_index]}
+                  </p>
+                )}
                 {quizSubmitted && question.explanation && (
-                  <p className="mt-4 text-sm text-gray-600 bg-gray-50 p-3 rounded">
+                  <p className="mt-4 text-sm text-gray-600 bg-gray-50 p-3 rounded whitespace-pre-wrap [overflow-wrap:anywhere]">
                     <strong>Explanation:</strong> {question.explanation}
                   </p>
                 )}
@@ -653,7 +755,7 @@ function StudyModule() {
           {!quizSubmitted && (
             <Button
               onClick={handleQuizSubmit}
-              disabled={quizSubmissionPending || isCompleting || hasFailedQuiz || Object.keys(quizAnswers).length !== allQuizQuestions.length}
+              disabled={quizSubmissionPending || quizChanged || isCompleting || hasFailedQuiz || Object.keys(quizAnswers).length !== allQuizQuestions.length}
               isLoading={quizSubmissionPending}
             >
               Submit Quiz
@@ -666,10 +768,16 @@ function StudyModule() {
       {activeTab === 'practice' && module.sandbox && (
         <Card>
           <CardContent>
-            {personalLoading ? <p>Loading saved practice…</p> : personalError ? null : <CodeSandbox
+            {personalLoading || (!progressChecked && !personalError) ? <p>Loading saved practice…</p> : personalError ? null : <CodeSandbox
               key={`${courseId}:${moduleId}`}
               sandbox={module.sandbox}
               savedCode={localPracticeCode ?? personal?.practice_code ?? undefined}
+              solutionSeen={personal?.solution_seen || solutionRevealed}
+              onSolutionRevealed={() => {
+                setSolutionRevealed(true);
+                void saveAction('solution', { action: 'save_state', solution_seen: true })
+                  .catch(() => showError('Could not save your solution view. Use Retry study save.'));
+              }}
               onCodeChange={code => {
                 setLocalPracticeCode(code);
                 void savePersonal({ action: 'save_state', practice_code: code });
@@ -677,11 +785,14 @@ function StudyModule() {
               onExecuted={async (code, result) => {
                 try {
                   await saveAction(`practice:${crypto.randomUUID()}`, { action: 'practice', practice_code: code,
-                    practice_result: { success: result.success, output: result.output, error: result.error } });
+                    practice_result: { success: result.success, output: result.output, error: result.error,
+                      output_matches: result.output_matches, solution_seen: result.solution_seen } });
                 } catch { showError('Could not save your practice run. Please try again.'); }
               }}
             />}
-            {personal?.practice_history?.length ? <details><summary>Saved practice runs: {personal.practice_history.length}</summary><ol className="space-y-3">{personal.practice_history.map((attempt, index) => <li key={index}><p>{new Date(attempt.created_at).toLocaleString()} · {attempt.result.success ? 'Executed' : 'Execution error'}</p><pre className="text-sm whitespace-pre-wrap">{attempt.result.output || attempt.result.error}</pre></li>)}</ol></details> : null}
+            {personal?.practice_history?.length ? <details><summary>Saved practice runs: {personal.practice_history.length}</summary><ol className="space-y-3">{personal.practice_history.map((attempt, index) => <li key={index}><p>{new Date(attempt.created_at).toLocaleString()} · {attempt.result.success ? 'Executed' : 'Execution error'}
+              {attempt.result.output_matches !== undefined && (attempt.result.output_matches ? ' · Output matched' : ' · Output differed')}
+              {attempt.result.solution_seen && ' · Solution viewed'}</p><pre className="text-sm whitespace-pre-wrap">{attempt.result.output || attempt.result.error}</pre></li>)}</ol></details> : null}
           </CardContent>
         </Card>
       )}
@@ -702,14 +813,14 @@ function StudyModule() {
         {nextModule ? (
           <Button
             onClick={handleCompleteModule}
-            disabled={quizSubmissionPending}
+            disabled={quizSubmissionPending || extensionPending}
             isLoading={isCompleting}
           >
             {nextModule.title}
             <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
         ) : (
-          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending} isLoading={isCompleting}>
+          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending || extensionPending} isLoading={isCompleting}>
             Finish
           </Button>
         )}

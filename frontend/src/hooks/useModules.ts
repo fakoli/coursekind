@@ -16,6 +16,7 @@ export function useModule(courseId: string, moduleId: string) {
   return useQuery({
     queryKey: ['module', courseId, moduleId],
     queryFn: () => modulesApi.get(courseId, moduleId),
+    refetchOnMount: 'always',
     enabled: !!courseId && !!moduleId,
   });
 }
