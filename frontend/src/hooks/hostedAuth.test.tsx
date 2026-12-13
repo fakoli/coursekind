@@ -37,6 +37,10 @@ it('hides drafts on a temporary outage, restores the same session and clears on 
   fireEvent.focus(window);
   await waitFor(() => expect(draft).not.toBeInTheDocument());
   expect(screen.getByText('Reload session')).toBeVisible();
+  me.mockClear();
+  fireEvent.focus(window);
+  expect(me).not.toHaveBeenCalled();
+  expect(screen.getByText('Reload session')).toBeVisible();
 });
 
 it('leaves ordinary local responses alone without a session meta tag', () => {

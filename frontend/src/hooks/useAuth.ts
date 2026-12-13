@@ -12,6 +12,8 @@ export function useAuth(queryClient?: QueryClient) {
   const [state, setState] = useState<AuthState>({ ...signedOut, isLoading: true });
   const [suspended, setSuspended] = useState(false);
   const verification = useRef(0);
+  // A signed shell is valid for one session. Only a reload can renew it.
+  const invalidated = useRef(false);
   const identity = useRef<string | null>(null);
   const revision = useRef(0);
   const clearPrivateState = useCallback((token: string | null) => {
@@ -27,6 +29,7 @@ export function useAuth(queryClient?: QueryClient) {
 
   const checkAuth = useCallback(async () => {
     if (connected) {
+      if (invalidated.current) return;
       const current = revision.current;
       const check = ++verification.current;
       const currentCheck = () => current === revision.current && check === verification.current;
@@ -42,6 +45,7 @@ export function useAuth(queryClient?: QueryClient) {
             setSuspended(true);
             return;
           }
+          invalidated.current = true;
           clearPrivateState(null);
           setState({ ...signedOut, verificationError: 'Could not verify Anvil Connect. Reload this page to sign in again.' });
         }
@@ -77,6 +81,7 @@ export function useAuth(queryClient?: QueryClient) {
     void checkAuth();
     if (connected) {
       const expired = () => {
+        invalidated.current = true;
         clearPrivateState(null);
         setState({ ...signedOut, verificationError: 'Your Anvil Connect session changed. Reload to sign in again.' });
       };
@@ -174,6 +179,7 @@ export function useAuth(queryClient?: QueryClient) {
   };
   const logout = async () => {
     if (connected) {
+      invalidated.current = true;
       clearPrivateState(null);
       setState({ ...signedOut, verificationError: 'Signing out of Anvil Connect…' });
       const form = document.createElement('form');

@@ -55,6 +55,10 @@ it('lets the latest focus check decide whether to clear a private draft', async 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await act(() => hook.result.current.checkAuth());
     expect(hook.result.current.isAuthenticated).toBe(false);
+    fetchMock.mockClear();
+    await act(() => hook.result.current.checkAuth());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(hook.result.current.isAuthenticated).toBe(false);
   } finally {
     hook.unmount();
     expiry.remove();
