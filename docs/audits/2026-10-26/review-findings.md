@@ -1,6 +1,6 @@
 # Whole-branch baseline review
 
-Reviewed 26 October 2026 on the MacBook. Base `9703fe7ab4f8b6be91c5e3aeed5397fbab9da8a7`; implementation head `4743616d4361dd04693be78810cda1e2c00f967d`. Requirements: `docs/user-journeys.md`, `docs/superpowers/plans/2026-10-26-baseline-journeys.md`, adopted D1–D8, and the controller's explicit isolation/content-preservation constraints. This is the broad branch gate, not another approval of each isolated task.
+Reviewed 26 October 2026 on the MacBook. Base `9703fe7ab4f8b6be91c5e3aeed5397fbab9da8a7`; implementation head `4743616d4361dd04693be78810cda1e2c00f967d`. Requirements: `docs/user-journeys.md`, adopted D1–D8, and the controller's explicit isolation/content-preservation constraints. This is the broad branch gate, not another approval of each isolated task.
 
 The checkout advanced through evidence-only commits during review; production source was unchanged. The later `docs/audits/2026-10-26/codex-cli-qualification.md` and controller's rendered stale-outline reproduction are additional evidence about this fixed implementation. No source, index, HEAD, configuration, user data, credentials, or other report was changed by this review. This report is its only file output. No subagents or full-suite reruns were used.
 

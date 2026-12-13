@@ -20,7 +20,7 @@ The pilot uses content-based version identifiers. A changed answer key, prompt o
 
 ## Who is the customer?
 
-The [original product design](../superpowers/specs/2026-10-26-coursekind-product-design.md#product-and-evidence) assumes independent adult learners and curators, initially using English text lessons with optional Python or JavaScript practice. The working hypothesis is that the primary customer has a skill they need to use, limited time and no instructor deciding what to do next. We have yet to verify that hypothesis with customers.
+The [product overview](overview.md) assumes independent adult learners and curators, initially using English text lessons with optional Python or JavaScript practice. The working hypothesis is that the primary customer has a skill they need to use, limited time and no instructor deciding what to do next. We have yet to verify that hypothesis with customers.
 
 | Role | Situation | How CourseKind should help | Evidence of a useful outcome |
 | --- | --- | --- | --- |
