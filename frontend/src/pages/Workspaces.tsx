@@ -35,6 +35,12 @@ function WorkspaceList() {
         <p className="text-gray-600 mt-2">
           Turn a goal into a course you can keep improving. Your workspaces are private.
         </p>
+        <p className="mt-2 text-gray-700">
+          Ready to study now?{' '}
+          <Link className="font-medium text-indigo-700 underline" to="/courses?tab=discover">
+            Browse existing courses
+          </Link>
+        </p>
       </header>
       <div className="grid lg:grid-cols-2 gap-6 items-start">
         <section className="bg-white border rounded-xl p-5 space-y-4" aria-label="Your workspaces">
