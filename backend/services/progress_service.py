@@ -759,6 +759,10 @@ class ProgressService:
                 )
             except NotFoundException:
                 continue
+            from services.weekly_check import withhold_review
+
+            if course.get("ai_enabled") and withhold_review(record, module, now):
+                continue
             review = due_review(record, module, now)
             if review and (not candidate or review["due_at"] < candidate["due_at"]):
                 candidate = {**review, "course_title": course["title"]}

@@ -2,6 +2,10 @@
 
 from fastapi import APIRouter, Depends, Query
 
+from config import get_settings
+from models.weekly_check import Step
+from services import progress_service as clock_source
+from services.weekly_check import WeeklyService
 from dependencies import CurrentUser, StorageDep
 from models.progress import (
     CourseProgressStatus,
@@ -22,6 +26,27 @@ router = APIRouter()
 
 def get_progress_service(storage: StorageDep) -> ProgressService:
     return ProgressService(storage)
+
+
+def weekly_service(storage: StorageDep) -> WeeklyService:
+    return WeeklyService(storage, get_settings(), lambda: clock_source.datetime.now(clock_source.timezone.utc))
+
+
+@router.get("/weekly")
+async def weekly_checks(user: CurrentUser, service: WeeklyService = Depends(weekly_service)):
+    return await service.list_checks(user.id)
+
+
+@router.get("/weekly/{course_id}/{module_id}")
+async def weekly_check(course_id: str, module_id: str, user: CurrentUser,
+                       service: WeeklyService = Depends(weekly_service)):
+    return await service.get(user.id, course_id, module_id)
+
+
+@router.post("/weekly/{course_id}/{module_id}")
+async def save_weekly_step(course_id: str, module_id: str, data: Step, user: CurrentUser,
+                           service: WeeklyService = Depends(weekly_service)):
+    return await service.submit(user.id, course_id, module_id, data)
 
 
 # New endpoints for path/course/module progress
