@@ -2,6 +2,8 @@
 
 | I want to… | Start here |
 | --- | --- |
+| Preview the public catalog | [Website](https://fakoli.github.io/coursekind/) and [site build](../site/README.md) |
+| Choose a provider or import a draft | [Personal AI and billing](local-codex-subscription.md) |
 | Try a lesson | [Setup](../README.md) and [product tour](product/overview.md) |
 | Understand the learning model | [Learner journeys](product/learning-journeys.md), [teach-back research and measurement](product/teach-back.md) |
 | Find a scenario to test | [Journey catalog](product/journey-catalog.md) and [browser tests](../frontend/e2e/) |
