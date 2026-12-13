@@ -68,6 +68,7 @@ def capture_attempt(progress, module, snapshot, answers, now):
     correct = sum(item["matched"] for item in items)
     return {
         "version": version,
+        "course_question_count": len((module.get("quiz") or {}).get("questions") or []),
         "version_attempt": 1
         + sum(h.get("version") == version for h in progress.get("quiz_history", [])),
         "score": (correct * 200 + len(items)) // (2 * len(items)),

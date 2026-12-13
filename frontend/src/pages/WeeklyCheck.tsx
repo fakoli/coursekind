@@ -23,16 +23,37 @@ export function WeeklyCheck() {
   const { user } = useAuthContext();
   const { courseId = '', moduleId = '' } = useParams();
   const path = checkPath(courseId, moduleId);
-  const key = ['weekly', user?.id, path];
+  return <CheckSession key={JSON.stringify([user?.id, path])} path={path} userId={user?.id} />;
+}
+
+function needsRevalidation(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
+}
+
+function CheckSession({ path, userId }: { path: string; userId?: string }) {
+  // Never display another visit's cached work, even when re-entry fails offline.
+  const [visit] = useState(() => crypto.randomUUID());
+  const key = ['weekly', userId, path, visit];
   const client = useQueryClient();
   const query = useQuery({
     queryKey: key,
-    queryFn: () => readCheck(path),
+    gcTime: 0,
+    queryFn: async () => {
+      try {
+        return await readCheck(path);
+      } catch (error) {
+        // Clear restricted data. Only transient failures may keep this visit's form.
+        if (needsRevalidation(error)) return null;
+        throw error;
+      }
+    },
+    refetchOnWindowFocus: 'always',
     refetchOnMount: 'always',
     staleTime: 0,
     retry: false,
   });
   const { data: item, refetch } = query;
+  const transient = !!item && query.isError;
   useEffect(() => {
     if (!item?.due_at || !['waiting', 'teaching'].includes(item.stage)) return;
     const delay = Date.parse(item.due_at) - Date.now();
@@ -46,7 +67,15 @@ export function WeeklyCheck() {
         <ArrowLeft size={18} />
         Back to dashboard
       </Link>
-      {query.isError ? (
+      {transient && (
+        <p role="status">
+          Could not refresh. Your draft is still here.{' '}
+          <button className="text-indigo-700 underline" onClick={() => void refetch()}>
+            Try refresh
+          </button>
+        </p>
+      )}
+      {item === null || (query.isError && !transient) ? (
         <div role="alert">
           This check could not be opened. Check course access and take the current quiz first.{' '}
           <Button variant="secondary" onClick={() => void refetch()}>
@@ -57,7 +86,7 @@ export function WeeklyCheck() {
         <p role="status">Opening your check…</p>
       ) : (
         <CheckStep
-          key={[user?.id, item.id, item.stage, item.taught, item.reflection].join(':')}
+          key={[userId, item.id, item.stage, item.taught, item.reflection].join(':')}
           item={item}
           save={async (data) => {
             const updated = await writeCheck(path, data);
@@ -65,7 +94,10 @@ export function WeeklyCheck() {
             client.setQueryData(key, updated);
             void client.invalidateQueries({ queryKey: ['progress'] });
           }}
-          reload={() => void refetch()}
+          revalidate={() => {
+            void client.resetQueries({ queryKey: key, exact: true });
+            void client.invalidateQueries({ queryKey: ['progress'] });
+          }}
         />
       )}
     </div>
@@ -75,11 +107,11 @@ export function WeeklyCheck() {
 function CheckStep({
   item,
   save,
-  reload,
+  revalidate,
 }: {
   item: Week;
   save: (data: Parameters<typeof writeCheck>[1]) => Promise<void>;
-  reload: () => void;
+  revalidate: () => void;
 }) {
   const stage = item.stage;
   const [title, action, label] = steps[stage];
@@ -87,7 +119,6 @@ function CheckStep({
   const [help, setHelp] = useState<boolean>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [refresh, setRefresh] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -117,14 +148,14 @@ function CheckStep({
         ...(assessment ? { assisted: help } : {}),
       });
     } catch (e) {
-      const stale = e instanceof ApiError && [403, 404, 409].includes(e.status);
-      setRefresh(stale);
+      if (needsRevalidation(e)) {
+        revalidate();
+        return;
+      }
       setError(
-        stale
-          ? 'This step has changed or is unavailable. Refresh to see your latest saved work.'
-          : e instanceof ApiError && e.status === 402
-            ? 'Check your available credits in Settings.'
-            : 'Could not confirm this step. Your draft is still here. Try again with the same answer.',
+        e instanceof ApiError && e.status === 402
+          ? 'Check your available credits in Settings.'
+          : 'Could not confirm this step. Your draft is still here. Try again with the same answer.',
       );
     } finally {
       setPending(false);
@@ -271,18 +302,14 @@ function CheckStep({
           </p>
         )}
         <div className="flex flex-wrap gap-4 items-center">
-          {refresh ? (
-            <Button onClick={reload}>Refresh check</Button>
-          ) : (
-            !finished && (
-              <Button
-                isLoading={pending}
-                disabled={(writing && !text.trim()) || (assessment && help === undefined)}
-                onClick={() => void submit()}
-              >
-                {label}
-              </Button>
-            )
+          {!finished && (
+            <Button
+              isLoading={pending}
+              disabled={(writing && !text.trim()) || (assessment && help === undefined)}
+              onClick={() => void submit()}
+            >
+              {label}
+            </Button>
           )}
           {['waiting', 'teaching', 'complete'].includes(stage) && (
             <Link to="/" className="text-indigo-700 font-medium py-2">
@@ -299,9 +326,12 @@ function Results({ item }: { item: Week }) {
   return (
     <>
       <p>
-        First quiz score {item.baseline}% ·{' '}
-        {item.taught ? 'Taught the AI' : item.teaching_started ? 'Started teaching' : 'Skipped teaching'} ·
-        Started {dateLabel(item.started_at)}
+        First quiz score {item.baseline}% on {dateLabel(item.quiz_at)} ·{' '}
+        {item.taught ? 'Taught the AI' : item.teaching_started ? 'Started teaching' : 'Skipped teaching'}
+        {item.teaching_at && ' on ' + dateLabel(item.teaching_at)}
+      </p>
+      <p>
+        Scheduled {dateLabel(item.enrolled_at)} · Check started {dateLabel(item.started_at)}
       </p>
       <p className="text-sm text-gray-600">
         AI feedback can be wrong. Compare your work with each reference. This does not change your grade.

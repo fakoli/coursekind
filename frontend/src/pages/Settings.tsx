@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { authApi } from '../api/auth';
 import { TimezoneSettings } from '../components/common/TimezoneSettings';
 import { useState } from 'react';
 import { useAuthContext } from '../components/common/AuthContext';
@@ -9,6 +11,13 @@ import { AIPreferences } from '../components/common/AIPreferences';
 
 export function Settings() {
   const { user, logout } = useAuthContext();
+  const credits = useQuery({
+    queryKey: ['credit-balance', user?.id],
+    queryFn: authApi.getTokenBalance,
+    refetchOnMount: 'always',
+    staleTime: 0,
+    retry: false,
+  });
   const { data: prefs, isLoading: prefsLoading, error: prefsError } = useNotificationPreferences();
   const updatePrefs = useUpdateNotificationPreferences();
   const testEmail = useTestEmail();
@@ -49,7 +58,7 @@ export function Settings() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Application Credits</label>
-            <p className="mt-1 text-gray-900">{user?.token_balance} credits</p>
+            <p className="mt-1 text-gray-900">{credits.isError ? 'Balance unavailable' : credits.data ? credits.data.balance + ' credits' : 'Checking balance…'}</p>
           </div>
         </CardContent>
       </Card>

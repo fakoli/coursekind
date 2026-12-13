@@ -22,6 +22,8 @@ export interface Week {
   taught: boolean;
   teaching_started: boolean;
   enrolled_at?: string;
+  quiz_at?: string;
+  teaching_at?: string;
   due_at?: string;
   started_at?: string;
   results?: Partial<Record<Part, Result>>;

@@ -94,6 +94,8 @@ test('STUDY-09 — teach, apply a week later, lock recall and recover feedback',
   await expect(page.getByText(/1 of 1 independent answers/)).toBeVisible();
   await expect(page.getByText(/1 with help/)).toBeVisible();
   expect(await balance()).toBe(before - 3);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText((before - 3) + ' credits', { exact: true })).toBeVisible();
 });
 
 test('STUDY-10 — skip teaching, return late and lose shared access', async ({
@@ -122,9 +124,17 @@ test('STUDY-10 — skip teaching, return late and lose shared access', async ({
     await expect(page.getByText(/Four owls/)).toBeVisible();
     await page.getByRole('link', { name: 'Back to dashboard' }).click();
     await expect(page.getByText(/Started 11 days after scheduling/)).toBeVisible();
+    await page.getByRole('link', { name: 'Resume problem' }).click();
+    await page.getByLabel('Your solution').fill('Eleven');
+    await page.getByLabel('I worked independently').check();
     const revoke = author.getByRole('button', { name: 'Revoke access for ' + world.learner.email });
     await revoke.click();
     await expect(revoke).toHaveCount(0);
+    await button(page, 'Lock solution').click();
+    await expect(page.getByText(/This check could not be opened/)).toBeVisible();
+    await expect(page.getByText(/Four owls/)).toHaveCount(0);
+    await expect(page.getByLabel('Your solution')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to dashboard' }).click();
     await page.goBack();
     await expect(page.getByText(/This check could not be opened/)).toBeVisible();
     await expect(page.getByText(/Four owls/)).toHaveCount(0);

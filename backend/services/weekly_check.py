@@ -47,8 +47,17 @@ def _context(record, module):
     versions = [_version(q) for q in questions]
     # Personal extensions can grow without invalidating the course quiz.
     for attempt in record.get("quiz_history", []):
-        items = (attempt.get("items") or [])[: len(questions)]
-        if versions and attempt.get("event_id") and [i.get("item_version") for i in items] == versions:
+        # A shortened authored quiz and a quiz with personal extras share a prefix.
+        # Without the historical boundary only accept a full, exact match.
+        full = attempt.get("items") or []
+        if attempt.get("course_question_count", len(full)) != len(questions):
+            continue
+        items = full[: len(questions)]
+        if (
+            versions
+            and attempt.get("event_id")
+            and [i.get("item_version") for i in items] == versions
+        ):
             index = next((i for i, item in enumerate(items) if not item["matched"]), 0)
             identity = _digest([record["id"], versions, attempt["event_id"]])
             return identity, questions[index], attempt
@@ -112,6 +121,8 @@ def _view(record, module, now, summary=False):
     if stage in ("transfer", "recall"):
         public["prompt"] = check["start"]["output"][stage]
     if stage == "complete":
+        public["quiz_at"] = attempt.get("created_at")
+        public["teaching_at"] = check.get("clarify", check.get("teach", {})).get("at")
         public["reflection"] = check.get("reflect", {}).get("text")
     return public
 
@@ -219,12 +230,6 @@ class WeeklyService:
 
     async def _infer(self, step, question, check):
         kind = INFERENCE[step.action]
-        source = {
-            "question": question["question"],
-            "skill": question.get("objective"),
-            "correct": question["options"][question["correct_index"]],
-            "reason": question.get("explanation"),
-        }
         if kind is Student:
             instruction = (
                 "CourseKind student. You are a novice being taught. Restate only what the "
@@ -246,8 +251,17 @@ class WeeklyService:
                 "the core principle from memory. Keys give specific criteria and "
                 "a model response. Keep each field under 100 words."
             )
-            context = {**source, "already_practiced": question.get("review_prompt")}
-            shape = '{"transfer":"task","transfer_key":"criteria","recall":"question","recall_key":"criteria"}'
+            context = {
+                "question": question["question"],
+                "skill": question.get("objective"),
+                "correct": question["options"][question["correct_index"]],
+                "reason": question.get("explanation"),
+                "already_practiced": question.get("review_prompt"),
+            }
+            shape = (
+                '{"transfer":"task","transfer_key":"criteria",'
+                '"recall":"question","recall_key":"criteria"}'
+            )
         else:
             instruction = (
                 "CourseKind assessment. Evaluate each answer independently using its key. "
@@ -259,7 +273,10 @@ class WeeklyService:
                 "tasks": check["start"]["output"],
                 "answers": {k: check[k]["text"] for k in ("transfer", "recall")},
             }
-            shape = '{"transfer":{"outcome":"met|missed|uncertain","reason":"why"},"recall":{"outcome":"met|missed|uncertain","reason":"why"}}'
+            shape = (
+                '{"transfer":{"outcome":"met|missed|uncertain","reason":"why"},'
+                '"recall":{"outcome":"met|missed|uncertain","reason":"why"}}'
+            )
 
         def validate(data):
             result = kind.model_validate(data)
@@ -272,11 +289,9 @@ class WeeklyService:
                     normalize(question.get(key)) for key in ("question", "review_prompt")
                 } | {normalize(result.recall)}:
                     raise ValueError("Repeated question")
-                for task, key in [
-                    (result.transfer, result.transfer_key),
-                    (result.recall, result.recall_key),
-                ]:
-                    if normalize(key) in normalize(task):
+                prompts = (normalize(result.transfer), normalize(result.recall))
+                for key in (result.transfer_key, result.recall_key):
+                    if any(normalize(key) in prompt for prompt in prompts):
                         raise ValueError("Exposed key")
             return result
 

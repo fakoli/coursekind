@@ -1,11 +1,11 @@
+import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
-import json
 
 import pytest
 
 from config import Settings
-from exceptions import ConflictException, NotFoundException, AIServiceException
+from exceptions import AIServiceException, ConflictException, NotFoundException
 from models.progress import ModuleProgressCreate
 from models.weekly_check import Step
 from services.ai_generation_service import AIGenerationService
@@ -13,7 +13,6 @@ from services.progress_service import ProgressService
 from services.weekly_check import WeeklyService
 from storage.json_storage import JSONStorage
 from storage.sqlite_storage import SQLiteStorage
-
 
 Q = {
     "question": "Which operation drops items?",
@@ -145,3 +144,61 @@ async def test_skip_teaching_stale_access_and_bad_provider(setup):
         await act("start")
     with pytest.raises(NotFoundException):
         await svc.get("other", "c", "m")
+
+
+async def test_shortened_quiz_requires_retake_and_restoring_recovers_check(setup):
+    db, _, service, _, act = setup
+    initial = await act("enroll")
+    # Change to a different quiz with two questions, then drop its final question.
+    new = {**Q, "question": "Which operation can shrink a list?"}
+    quiz = [new, Q]
+    await db.update("modules", "m", {"quiz": {"questions": quiz}})
+    progress = ProgressService(db)
+
+    async def attempt(snapshot, answers):
+        return await progress.update_module_progress(
+            "u",
+            "m",
+            "c",
+            ModuleProgressCreate(
+                action="submit_quiz", quiz_snapshot=snapshot, quiz_answers=answers, quiz_score=0
+            ),
+        )
+
+    await attempt(quiz, {"0": 1, "1": 0})
+    assert (await service.get("u", "c", "m"))["baseline"] == 50
+    await db.update("modules", "m", {"quiz": {"questions": [new]}})
+    with pytest.raises(ConflictException):
+        await service.get("u", "c", "m")
+    result = await attempt([new], {"0": 1})
+    assert (await service.get("u", "c", "m"))["baseline"] == 100
+    await db.update("modules", "m", {"quiz": {"questions": [Q]}})
+    assert (await service.get("u", "c", "m"))["id"] == initial["id"]
+    assert (await service.list_checks("u"))[0]["stage"] == "waiting"
+
+    # An extension present at the first attempt must be distinguishable from a removed question.
+    await db.update(
+        "module_progress", result.id, {"quiz_history": [], "extra_quiz_questions": [new]}
+    )
+    result = await attempt([Q, new], {"0": 1, "1": 0})
+    assert result.has_current_quiz_attempt
+    saved = await service.get("u", "c", "m")
+    await db.update("module_progress", result.id, {"extra_quiz_questions": [new, Q]})
+    assert await service.get("u", "c", "m") == saved
+    history = result.quiz_history
+    history[0].pop("course_question_count", None)
+    await db.update("module_progress", result.id, {"quiz_history": history})
+    with pytest.raises(ConflictException):
+        await service.get("u", "c", "m")
+
+
+async def test_cross_prompt_leak_never_charged(setup):
+    db, now, svc, llm, act = setup
+    await act("enroll")
+    now[0] += timedelta(days=7)
+    for part, other in (("transfer", "recall"), ("recall", "transfer")):
+        llm.return_value = json.dumps({**CHECK, part: CHECK[part] + " " + CHECK[other + "_key"]})
+        with pytest.raises(AIServiceException):
+            await act("start")
+    assert (await db.get("users", "u"))["token_balance"] == 10
+    assert (await svc.get("u", "c", "m"))["stage"] == "due"

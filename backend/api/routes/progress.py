@@ -3,8 +3,6 @@
 from fastapi import APIRouter, Depends, Query
 
 from config import get_settings
-from models.weekly_check import Step
-from services.weekly_check import WeeklyService
 from dependencies import CurrentUser, StorageDep
 from models.progress import (
     CourseProgressStatus,
@@ -18,7 +16,9 @@ from models.progress import (
     SessionsResponse,
     TopicMasteryResponse,
 )
+from models.weekly_check import Step
 from services.progress_service import ProgressService
+from services.weekly_check import WeeklyService
 
 router = APIRouter()
 
@@ -37,14 +37,23 @@ async def weekly_checks(user: CurrentUser, service: WeeklyService = Depends(week
 
 
 @router.get("/weekly/{course_id}/{module_id}")
-async def weekly_check(course_id: str, module_id: str, user: CurrentUser,
-                       service: WeeklyService = Depends(weekly_service)):
+async def weekly_check(
+    course_id: str,
+    module_id: str,
+    user: CurrentUser,
+    service: WeeklyService = Depends(weekly_service),
+):
     return await service.get(user.id, course_id, module_id)
 
 
 @router.post("/weekly/{course_id}/{module_id}")
-async def save_weekly_step(course_id: str, module_id: str, data: Step, user: CurrentUser,
-                           service: WeeklyService = Depends(weekly_service)):
+async def save_weekly_step(
+    course_id: str,
+    module_id: str,
+    data: Step,
+    user: CurrentUser,
+    service: WeeklyService = Depends(weekly_service),
+):
     return await service.submit(user.id, course_id, module_id, data)
 
 
