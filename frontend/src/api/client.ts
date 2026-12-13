@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('token');
+  const token = connected ? null : localStorage.getItem('token');
 
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
@@ -28,7 +28,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     },
   });
 
-  if (token !== localStorage.getItem('token') && path !== '/auth/logout') {
+  if (!connected && token !== localStorage.getItem('token') && path !== '/auth/logout') {
     throw new ApiError('Session changed. Please try again.', 401);
   }
 
@@ -54,7 +54,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   const data = await response.json();
-  if (token !== localStorage.getItem('token') && path !== '/auth/logout') throw new ApiError('Session changed. Please try again.', 401);
+  if (!connected && token !== localStorage.getItem('token') && path !== '/auth/logout') throw new ApiError('Session changed. Please try again.', 401);
   return data;
 }
 

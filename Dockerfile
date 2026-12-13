@@ -12,7 +12,7 @@ WORKDIR /app/backend
 COPY --from=uv /uv /usr/local/bin/uv
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
-COPY backend/ ./
+COPY --chown=10001:10001 backend/ ./
 COPY --from=web /frontend/dist /app/web
 RUN mkdir -p /data/uploads && chown -R 10001:10001 /data && ln -s /data/uploads uploads
 ENV STORAGE_BACKEND=sqlite STORAGE_PATH=/data/coursekind.db DEBUG=false \
