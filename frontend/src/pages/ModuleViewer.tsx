@@ -146,6 +146,10 @@ function StudyModule() {
     if (isQuiz) setQuizSubmissionPending(true);
     try {
       await saveAction(failed.key, failed.data);
+      if (failed.data.extra_quiz_questions) {
+        setExtraQuizQuestions(failed.data.extra_quiz_questions);
+        resetQuiz();
+      }
       if (isQuiz && failed.key === quizEncounterKey.current) {
         const snapshot = Object.fromEntries(
           Object.entries(failed.data.quiz_answers ?? {}).map(([index, answer]) => [Number(index), answer]),
@@ -169,6 +173,8 @@ function StudyModule() {
   // Quiz generation hook
   const { generateMoreQuizQuestions } = useModuleGeneration();
   const [extendingQuiz, setExtendingQuiz] = useState(false);
+  const unsavedQuestions = [...failedStudyActions.values()].some(action => action.extra_quiz_questions);
+  const extensionPending = extendingQuiz || unsavedQuestions;
 
   // Create a map of flashcard index to rating for quick lookup
   const ratingsMap = useMemo(() => {
@@ -408,7 +414,7 @@ function StudyModule() {
   };
 
   const handleGenerateMoreQuestions = async () => {
-    if (!courseId || !moduleId || extendingQuiz || isCompleting) return;
+    if (!courseId || !moduleId || extensionPending || isCompleting) return;
     // A new draft must not start while generation or its follow-up save
     // can still reset that draft. Publish the expanded set in one render.
     setExtendingQuiz(true);
@@ -416,9 +422,14 @@ function StudyModule() {
       const newQuestions = await generateMoreQuizQuestions(courseId, moduleId);
       if (!newQuestions) return;
       const combined = [...extraQuizQuestions, ...newQuestions];
-      await savePersonal({ action: 'save_state', extra_quiz_questions: combined });
+      await saveAction(`questions:${crypto.randomUUID()}`, {
+        action: 'save_state', extra_quiz_questions: combined,
+      });
       setExtraQuizQuestions(combined);
       resetQuiz();
+    } catch {
+      // Retry the original write without another paid generation.
+      showError('Questions generated but not saved. Use Retry study save.');
     } finally {
       setExtendingQuiz(false);
     }
@@ -428,7 +439,7 @@ function StudyModule() {
   const currentRating = currentFlashcard ? ratingsMap.get(currentFlashcard.originalIndex) : undefined;
 
   const handleCompleteModule = async () => {
-    if (!courseId || !moduleId || isCompleting || quizSubmissionPending || extendingQuiz) return;
+    if (!courseId || !moduleId || isCompleting || quizSubmissionPending || extensionPending) return;
     setIsCompleting(true);
     try {
       if (activeTab === 'flashcards') await trackFlashcardReview();
@@ -477,6 +488,7 @@ function StudyModule() {
 
       {quizChanged && <p role="alert">This quiz changed. <Button disabled={hasFailedQuiz || quizSubmissionPending} onClick={reloadQuiz}>Reload the current quiz</Button></p>}
       {failedStudyAction && <div role="alert">{failedStudyActions.size} study action(s) have not been saved. <Button disabled={updateProgress.isPending || quizSubmissionPending} onClick={() => { void retryFailedStudySave(); }}>Retry study save</Button></div>}
+      {unsavedQuestions && <p role="status">Your new questions are waiting to be saved. Retry the save to use them without generating again.</p>}
       {personalSaveError && <div role="alert">Could not save your personal changes. <Button onClick={() => savePersonal(personalDraft.current)}>Retry save</Button></div>}
       {personalError && <p role="alert">Could not load saved study state. Reload before editing your personal practice.</p>}
       {personal?.quiz_attempts ? <p>Saved quiz attempts: {personal.quiz_attempts} · Latest score: {personal.quiz_score}%</p> : null}
@@ -675,14 +687,14 @@ function StudyModule() {
                     <Button
                       variant="secondary"
                       onClick={resetQuiz}
-                      disabled={extendingQuiz || isCompleting}
+                      disabled={extensionPending || isCompleting}
                     >
                       Retry Quiz
                     </Button>
                     {courseData?.course.ai_enabled && (
                       <Button
                         onClick={handleGenerateMoreQuestions}
-                        disabled={extendingQuiz || isCompleting}
+                        disabled={extensionPending || isCompleting}
                         isLoading={extendingQuiz}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
@@ -809,14 +821,14 @@ function StudyModule() {
         {nextModule ? (
           <Button
             onClick={handleCompleteModule}
-            disabled={quizSubmissionPending || extendingQuiz}
+            disabled={quizSubmissionPending || extensionPending}
             isLoading={isCompleting}
           >
             {nextModule.title}
             <ChevronRight className="w-4 h-4 ml-2" />
           </Button>
         ) : (
-          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending || extendingQuiz} isLoading={isCompleting}>
+          <Button onClick={handleCompleteModule} disabled={quizSubmissionPending || extensionPending} isLoading={isCompleting}>
             Finish
           </Button>
         )}

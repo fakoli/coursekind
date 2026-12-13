@@ -108,12 +108,17 @@ class AIGenerationService:
                 if text.startswith("```"):
                     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
                 return validate(json.loads(text))
-            except (ValueError, KeyError, TypeError, AttributeError, ValidationError):
+            except (ValueError, KeyError, TypeError, AttributeError, ValidationError) as exc:
                 if attempt == 1:
                     raise AIServiceException(
                         "AI output failed validation after two attempts. "
                         "No application credits charged."
                     ) from None
+                if isinstance(exc, json.JSONDecodeError):
+                    prompt += (
+                        "\nFix JSON syntax. Use single quotes for dialogue within values, "
+                        "escape line breaks, and omit Markdown fences and trailing commas."
+                    )
                 prompt += (
                     "\nPrevious output failed validation. Regenerate complete JSON, "
                     "with exactly the requested counts, nonempty fields, "
@@ -267,8 +272,9 @@ class AIGenerationService:
             size = min(5, count - offset)
             quiz = await self._structured(
                 f"Create exactly {size} distinct multiple-choice questions. "
-                "Use plain text, no Markdown fences. Keep code snippets short, preserve "
-                "line breaks and keep each question with its answers under 150 words. "
+                "Use plain text without Markdown fences. Use single quotes for dialogue "
+                "or code strings inside JSON values and escape line breaks. Use short "
+                "examples. Keep each item including its follow-up under 120 words. "
                 "Explain the misconception behind a tempting wrong answer. For each item "
                 "write a short follow-up using a different example of the same skill. "
                 "It must make sense without the lesson or choices. Give a concise model answer. "
@@ -276,6 +282,8 @@ class AIGenerationService:
                 f"\nLesson: {content[:16000]}",
                 '{"questions":[{"question":"Question","options":["A","B","C","D"],"correct_index":0,"explanation":"Explanation","objective":"Skill","review_prompt":"New open question","review_answer":"Worked answer"}]}',
                 lambda d: validate_quiz(d, size),
+                # A batch now includes explanations and standalone practice pairs.
+                max_tokens=8192,
             )
             questions.extend(quiz.questions)
         return QuizData(questions=questions)

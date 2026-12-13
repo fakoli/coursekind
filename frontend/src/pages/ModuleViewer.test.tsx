@@ -548,3 +548,39 @@ it('keeps retry locked until both generation and the personal question save sett
   await screen.findByText('2. Extra question?');
   expect(screen.getByRole('button', { name: '5' })).toBeEnabled();
 });
+
+it('holds generated questions for retry without charging twice or publishing an unsaved quiz', async () => {
+  const state = installJourneyApi([makeModule()]);
+  state.course.ai_enabled = true;
+  state.failPersonal = true;
+  const originalFetch = globalThis.fetch;
+  const generate = vi.fn();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/generate/quiz')) generate();
+    return originalFetch(input, init);
+  });
+  mountLesson();
+  fireEvent.click(await screen.findByText('Quiz (1)'));
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  fireEvent.click(await screen.findByText('Generate More Questions'));
+  await screen.findByText('Retry study save');
+  expect(screen.getByText('Score: 100%')).toBeVisible();
+  expect(screen.queryByText('2. Extra question?')).not.toBeInTheDocument();
+  for (const name of ['Finish', 'Retry Quiz', 'Generate More Questions']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled();
+  }
+  state.failPersonal = false;
+  fireEvent.click(screen.getByText('Retry study save'));
+  await screen.findByText('2. Extra question?');
+  expect(screen.getByText('Finish')).toBeEnabled();
+  expect(generate).toHaveBeenCalledOnce();
+  const saves = state.actions.filter(a => a.extra_quiz_questions);
+  expect(saves).toHaveLength(2);
+  expect(saves[0]).toEqual(saves[1]);
+  fireEvent.click(screen.getByText('5'));
+  fireEvent.click(screen.getByText('Yes'));
+  fireEvent.click(screen.getByText('Submit Quiz'));
+  await screen.findByText('Score: 100%');
+  expect(state.actions.at(-1)?.quiz_snapshot).toHaveLength(2);
+});

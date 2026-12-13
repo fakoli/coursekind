@@ -94,6 +94,26 @@ async def test_generated_quiz_requests_a_distinct_follow_up_and_preserves_it():
     assert quiz.questions[0].review_answer == "filter"
 
 
+@pytest.mark.asyncio
+async def test_quiz_repair_allows_room_for_follow_ups_but_still_requires_valid_json():
+    import json
+    from unittest.mock import AsyncMock
+    from services.ai_generation_service import AIGenerationService
+    from config import Settings
+
+    service = AIGenerationService(None, Settings(_env_file=None, debug=True))
+    service._call_llm = AsyncMock(side_effect=[
+        '{"questions":[{"question":"He said "late""}]}',
+        json.dumps({"questions": [Q]}),
+    ])
+    result = await service._quiz("A support ticket arrived late.", 1)
+    assert result.questions[0].review_prompt == Q["review_prompt"]
+    first, retry = service._call_llm.call_args_list
+    assert first.kwargs["max_tokens"] == retry.kwargs["max_tokens"] == 8192
+    assert "JSON syntax" in retry.args[0]
+    assert 'He said' not in retry.args[0]
+
+
 def test_blank_follow_up_uses_the_original_prompt_and_answer():
     blank = {**Q, "review_prompt": "  ", "review_answer": "\t"}
     module = {**MODULE, "quiz": {"questions": [blank]}}
