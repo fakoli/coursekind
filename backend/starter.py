@@ -65,7 +65,8 @@ def lesson_data(course, entry, index):
 
 
 async def seed(db):
-    catalog = json.loads(Path(__file__).with_name("starter_catalog.json").read_text())
+    source = Path(__file__).with_name("starter_catalog.json")
+    catalog = json.loads(source.read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
     seen = set()
     async with db.transaction():

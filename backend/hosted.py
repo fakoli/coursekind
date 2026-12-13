@@ -45,7 +45,7 @@ def create_app(gateway: Gateway | None = None, directory: Path | None = None):
             Path(get_settings().storage_path).parent / "assertions.db",
         )
     web = directory or Path("/app/web")
-    shell = (web / "index.html").read_text()
+    shell = (web / "index.html").read_text(encoding="utf-8")
     static = Starlette(
         routes=[
             Mount("/" + name, app=StaticFiles(directory=web / name))

@@ -25,3 +25,38 @@ it('rejects gateway redirects and invalidates the tab when an upload loses its b
     window.removeEventListener('connect-expired', expired);
   }
 });
+
+it('lets the latest focus check decide whether to clear a private draft', async () => {
+  const meta = document.createElement('meta');
+  meta.name = 'coursekind-session';
+  meta.content = 'bound';
+  document.head.append(meta);
+  const expiry = document.createElement('meta');
+  expiry.name = 'coursekind-expiry';
+  expiry.content = String(Math.floor(Date.now() / 1000) + 3600);
+  document.head.append(expiry);
+  const { act, renderHook, waitFor } = await import('@testing-library/react/pure');
+  const { useAuth } = await import('../hooks/useAuth');
+  let deny!: (response: Response) => void;
+  const slow = new Promise<Response>(resolve => { deny = resolve; });
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ id: 'one' })));
+  vi.stubGlobal('fetch', fetchMock);
+  const hook = renderHook(() => useAuth());
+  try {
+    await waitFor(() => expect(hook.result.current.isAuthenticated).toBe(true));
+    fetchMock.mockReturnValueOnce(slow);
+    const stale = hook.result.current.checkAuth();
+    await act(() => hook.result.current.checkAuth());
+    await act(async () => {
+      deny(new Response(null, { status: 401 }));
+      await stale;
+    });
+    expect(hook.result.current.isAuthenticated).toBe(true);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await act(() => hook.result.current.checkAuth());
+    expect(hook.result.current.isAuthenticated).toBe(false);
+  } finally {
+    hook.unmount();
+    expiry.remove();
+  }
+});

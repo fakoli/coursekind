@@ -15,9 +15,9 @@ export class ApiError extends Error {
   }
 }
 
-export function verifyHostedResponse(response: Response) {
-  if (connected && (response.status === 401 || response.redirected || response.type === 'opaqueredirect')) {
-    window.dispatchEvent(new Event('connect-expired'));
+export function verifyHostedResponse(response: Response, notify = true) {
+  if (connected && (response.status === 401 || response.type === 'opaqueredirect')) {
+    if (notify) window.dispatchEvent(new Event('connect-expired'));
     throw new ApiError('Connect session changed. Reload this tab.',401);
   }
 }
@@ -40,7 +40,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new ApiError('Session changed. Please try again.', 401);
   }
 
-  verifyHostedResponse(response);
+  // useAuth owns /auth/me failures so only its latest focus check can clear a draft.
+  verifyHostedResponse(response, path !== '/auth/me');
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     if (response.status === 401 && token && token === localStorage.getItem('token')) {
