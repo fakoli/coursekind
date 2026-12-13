@@ -1,0 +1,38 @@
+# Behavioral contracts
+
+Use the [local API schema](http://127.0.0.1:8010/docs) for request fields and the [route registry](../backend/main.py) for paths. These examples use the `/api/v1` prefix. The hosting layer serves only the app and its API.
+
+## Identity and scope
+
+Local requests carry a bearer token. Hosted requests pass through Connect. The gateway signs each method and exact raw request target, including any query, with a resource-specific key. The app checks issuer, hostname, resource, key ID, lifetime, session expiry and single-use nonce. The acai1 assertion lasts at most 30 seconds. The browser never needs the signing key.
+
+The hosted HTML carries a derived session binding. Send it as `X-CourseKind-Session` on same-origin API requests, including uploads and protected image reads. It cannot authenticate a request on its own. The hosted API rejects password login and registration. `GET /auth/me` returns the current learner. A changed binding requires a fresh page. Hosted sign-out posts to `/_anvil-connect/logout` at the gateway. Only the origin liveness endpoint `GET /health` is unsigned.
+
+A course owns ordered modules. A learner's progress belongs to that learner and module. Sharing lessons does not share progress. Discovery can list public courses. Author changes require write access. The starter installer owns stable course and lesson IDs. It inserts missing rows and rejects conflicting ownership in one SQLite transaction.
+
+## One-week check
+
+`GET /progress/weekly` lists check summaries. `GET /progress/weekly/{course_id}/{module_id}` returns the current view with its ID and stage. Submit a JSON step with `POST` to that same item path. Copy the returned `id` into `check_id`. For example, when the application problem is open, send the following shape.
+
+```json
+{"check_id":"<current id>","action":"transfer","text":"I would compare the weighted latency across both traffic mixes.","assisted":false}
+```
+
+| Stage | Allowed action | Additional input and effect |
+| --- | --- | --- |
+| available | enroll | Requires a matching quiz attempt. Schedule seven days from enrollment. |
+| waiting | teach | Supply text. The student asks a question. Teaching is optional. |
+| teaching | clarify | Supply text. Return to waiting with teaching recorded. |
+| due | start | Issue a new problem. A due check takes priority over unfinished teaching. |
+| transfer | transfer | Supply text and a boolean assisted value. Lock the first application response. |
+| recall | recall | Supply text and a separate assisted value. Lock the explanation. |
+| submitted | grade | Request separate feedback after both locks. |
+| complete | reflect | Supply a correction as text. Preserve first answers. |
+
+Text is trimmed and must contain 1 to 4,000 characters when required. Omit fields the action does not use. The [step model](../backend/models/weekly_check.py) forbids extra fields. The [service](../backend/services/weekly_check.py) validates transitions. Re-read after an interrupted request before submitting again.
+
+## Failure and interpretation
+
+Handle 401 by verifying the session, 403 as denied, 404 as unavailable, 409 by refreshing stale state and 422 by correcting input. An upstream failure can leave the last saved step visible. Do not advance the interface on an unsuccessful write.
+
+Use actual elapsed time and count started checks against due checks. Keep application and recall separate, report help and ungraded responses, and retain the first responses after correction. The [measurement plan](product/teach-back.md) defines denominators and limits on inference.

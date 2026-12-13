@@ -1,23 +1,12 @@
-# Security Policy
+# CourseKind security
 
-## Supported Versions
+Report suspected vulnerabilities privately to repository maintainers. Use [GitHub private reporting](https://github.com/fakoli/coursekind/security/advisories/new) if available or a maintainer’s published private contact. For a hosted incident, contact the deployment operator directly. Keep sensitive details out of public issues. Include the affected revision, local or hosted mode, observed impact and a minimal reproduction with synthetic data. Remove credentials, assertions, cookies and learner text.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| latest  | :white_check_mark: |
+## What needs protection
 
-## Reporting a Vulnerability
+- Treat progress, teaching conversations, locked answers, stored provider credentials, uploads and backups as private. Keep keys outside Git, browser builds and bug reports. Use separate keys for signing, encryption and local token configuration.
+- Restrict hosted traffic to the authenticated gateway. Keep TLS verification enabled and deny direct network access to the origin. Grant access only to intended learners. A public course is discoverable within that installation.
+- Review content before sharing. Avoid personal data in prompts. A configured provider may receive lesson material and learner responses. Review its retention and billing settings. A generated assessment is advisory.
+- Restrict access to the host and persistent volume. Revoking a gateway grant stops access but leaves saved data. Arrange removal and backup retention with the operator.
 
-If you discover a security vulnerability in Study Buddy, please report it responsibly:
-
-1. **Do not** open a public GitHub issue for security vulnerabilities
-2. Email the maintainers directly with details of the vulnerability
-3. Include steps to reproduce the issue if possible
-4. Allow reasonable time for the issue to be addressed before public disclosure
-
-## Security Best Practices for Users
-
-- Never commit `.env` files or API keys to version control
-- Use environment variables for all sensitive configuration
-- Keep dependencies updated to patch known vulnerabilities
-- Review the [CONTRIBUTING.md](CONTRIBUTING.md) for secure development practices
+Use current main for fixes. See [operations](docs/operations.md) for rollout and key rotation. For suspected compromise, isolate the affected route, preserve restricted evidence, revoke exposed credentials and sessions, and verify access boundaries before restoring service.
