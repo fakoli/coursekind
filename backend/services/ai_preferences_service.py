@@ -6,6 +6,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 from exceptions import AIServiceException
+from services import pi_client
 from services.ai_provider import ProviderClient, ProviderSnapshot
 
 
@@ -43,10 +44,11 @@ class AIPreferencesService:
             raise AIServiceException("AI credential encryption key is invalid") from None
 
     async def _record(self, user_id):
+        owner = pi_client.enabled(self.settings, user_id)
         return await self.storage.get("ai_preferences", user_id) or {
             "id": user_id,
-            "provider": "anvil",
-            "model": "llm.primary",
+            "provider": "pi_codex" if owner else "anvil",
+            "model": pi_client.DEFAULT_MODEL if owner else "llm.primary",
             "credentials": {},
         }
 
@@ -59,7 +61,12 @@ class AIPreferencesService:
             if provider == "anvil"
             else bool(credential)
         )
+        owner = pi_client.enabled(self.settings, user_id)
+        plan = provider in pi_client.PLANS
+        if plan:
+            configured = owner
         return {
+            "pi_enabled": owner,
             "provider": provider,
             "model": record["model"],
             "is_configured": configured if provider != "codex_subscription" else False,
@@ -74,13 +81,23 @@ class AIPreferencesService:
                 p: {"is_configured": True, "mask": c["mask"]}
                 for p, c in record["credentials"].items()
             },
-            "accounting": "application_credits" if provider == "anvil" else "provider_billed",
+            "accounting": "application_credits"
+            if provider == "anvil"
+            else "subscription"
+            if plan
+            else "provider_billed",
             "automatic_fallback": False,
         }
 
     async def snapshot(self, user_id, provider=None, api_key=None):
         record = await self._record(user_id)
         provider = provider or record["provider"]
+        if provider in pi_client.PLANS:
+            if api_key is not None or not pi_client.enabled(self.settings, user_id):
+                raise AIServiceException(
+                    "A personal Pi subscription is unavailable for this request."
+                )
+            return ProviderSnapshot(provider, record["model"], "", user_id)
         if provider == "codex_subscription":
             raise AIServiceException(
                 "Codex subscription is retired; choose a provider explicitly in Settings"
