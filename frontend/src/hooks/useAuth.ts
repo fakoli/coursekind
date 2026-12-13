@@ -90,7 +90,7 @@ export function useAuth(queryClient?: QueryClient) {
       window.removeEventListener('storage', storage);
       window.removeEventListener('auth-expired', expired);
     };
-  }, [checkAuth]);
+  }, [checkAuth, clearPrivateState]);
 
   useEffect(() => {
     if (!state.isAuthenticated || connected) return;
