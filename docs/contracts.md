@@ -42,3 +42,16 @@ Use actual elapsed time and count started checks against due checks. Keep applic
 An [invitation](signup.md) provisions a new identity with the member role and only the CourseKind browser resource. The operator command reads the current deployment and supplies Connect a private, short-lived configuration snapshot without the optional memory integration. This keeps bank provisioning and additional key issuance out of signup. The live manifest stays unchanged. The snapshot is removed on normal exit. After an abrupt host or process failure, inspect restricted leftover snapshots before cleanup.
 
 The manager owns password setup and mail delivery. The app never receives the setup token, password or second-factor secret. A successful invitation requires both a confirmed email request and an applied grant. Mailbox delivery, password creation, second-factor enrollment and successful sign-in are distinct outcomes. A failed confirmation may leave an account or email behind. Operators reconcile state before retrying.
+
+## Hosted invitation API
+
+The hosted entry point checks the signed CourseKind application role and session binding on each management request. The private broker independently checks the signed method, target, administrator role and replay ID. The HTML capability only selects navigation. A hosted administrator keeps the ordinary learner role for the study and credit APIs.
+
+| Route under `/api/v1` | Contract |
+| --- | --- |
+| `GET /invitations` | Newest first. Returns ID, email, creation and first sign-in times, state, manageable flag, revocation flag and revision. |
+| `POST /invitations` | JSON with one `email`. A 201 means setup was requested and the exact member grant was read back. |
+| `POST /invitations/verify` | Submit only the invitation `id` to reconnect an unverified identity after an interrupted setup. No email or grant changes. |
+| `POST /invitations/access` | Post the invitation `id`, current integer `revision` and desired boolean `revoked`. A 409 requires a refresh. |
+
+Use canonical paths without query parameters. Never automatically retry a timed-out write. Only a successful signed `GET /api/v1/auth/me` records acceptance. A failed recording can be retried by the next session check. Unknown principals still require the existing Connect grant. The broker denies revoked principals across hosted paths except health. It never changes global grants. The Unix socket and the web worker share a trust boundary for the request body. Keep the signing key private.

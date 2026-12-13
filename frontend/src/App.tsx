@@ -19,6 +19,7 @@ import { CourseDetail } from './pages/CourseDetail';
 import { CourseEditor } from './pages/CourseEditor';
 import { ModuleViewer } from './pages/ModuleViewer';
 import { ModuleEditor } from './pages/ModuleEditor';
+import { Invitations } from './pages/admin/Invitations';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { Home, BookOpen, Settings as SettingsIcon, LogOut, Map, Library, Shield, Folder } from 'lucide-react';
 import clsx from 'clsx';
@@ -51,6 +52,8 @@ function ProtectedRoute() {
   return <Layout />;
 }
 
+const invitations = connected && document.querySelector('meta[name="coursekind-invitations"]') !== null;
+
 function Layout() {
   const { user, logout } = useAuthContext();
   const location = useLocation();
@@ -63,7 +66,7 @@ function Layout() {
     { to: '/courses', icon: Library, label: 'Courses' },
     { to: '/paths', icon: Map, label: 'Paths' },
     { to: '/settings', icon: SettingsIcon, label: 'Settings' },
-    ...(isAdmin ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : []),
+    ...(isAdmin || invitations ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : []),
   ];
 
   // Check if current path matches nav item (handles nested routes)
@@ -91,7 +94,7 @@ function Layout() {
                 <span className="font-bold text-gray-900">Coursekind</span>
               </Link>
             </div>
-            <div className="hidden sm:flex sm:items-center sm:gap-1">
+            <div className="hidden lg:flex lg:items-center lg:gap-1">
               {navItems.map(({ to, icon: Icon, label }) => (
                 <Link
                   key={to}
@@ -120,19 +123,19 @@ function Layout() {
         </div>
       </nav>
 
-      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 sm:pb-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-8">
         <Outlet />
       </main>
 
       {/* Mobile bottom navigation */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 safe-area-pb" aria-label="Mobile navigation">
-        <div className="flex justify-around px-2 overflow-x-auto">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 safe-area-pb" aria-label="Mobile navigation">
+        <div className="flex justify-start px-2 overflow-x-auto">
           {navItems.map(({ to, icon: Icon, label }) => (
             <Link
               key={to}
               to={to}
               className={clsx(
-                'flex flex-col items-center gap-0.5 py-2 px-3 min-w-16 shrink-0 flex-1 transition-all',
+                'flex flex-col items-center gap-0.5 py-2 px-1 min-w-14 shrink-0 flex-1 transition-all',
                 isActive(to)
                   ? 'text-indigo-600'
                   : 'text-gray-500'
@@ -186,7 +189,7 @@ function App() {
               <Route path="/courses/:courseId/modules/:moduleId/edit" element={<ModuleEditor />} />
               <Route path="/settings" element={<Settings />} />
               {/* Admin */}
-              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin" element={invitations ? <Invitations /> : <AdminDashboard />} />
             </Route>
               </Routes>
             </LiveRegionProvider>

@@ -34,3 +34,36 @@ If verification fails, withdraw the affected route, stop the service and restore
 ## Invite learners
 
 Follow [hosted signup](signup.md) on the identity host. Check the configured SMTP sender, verify a test message in the recipient inbox and check the CourseKind member grant before onboarding a group. Keep the operator tool outside the container and update it from the reviewed release. Local registration does not create a Connect identity.
+
+## Enable invitation administration
+
+Use a Linux Connect host with a trusted manager supporting the [operator flow](signup.md), private OIDC subject and human inspection helpers, and signed CourseKind resource roles. Give only intended operators the application role `admin`. Keep email and identity configuration on the host. Configure a root-only `/etc/coursekind/access.env` containing just the same `CONNECT_HOST` and `CONNECT_KEY` as the hosted worker. Rotate both copies together.
+
+Install the reviewed files from the repository root. Initialize the ledger only on a fresh installation.
+
+```sh
+sudo install -d -m 0755 /opt/coursekind
+sudo install -d -m 0700 /var/lib/coursekind-access
+sudo install -m 0644 scripts/access_store.py scripts/access_broker.py scripts/invite_learner.py backend/connect_identity.py /opt/coursekind/
+sudo install -m 0644 scripts/coursekind-access.service /etc/systemd/system/
+sudo /usr/bin/python3 -IB /opt/coursekind/access_broker.py --init
+sudo systemctl daemon-reload
+sudo systemctl enable --now coursekind-access
+```
+
+Add this Compose override for the web worker running as group 10001. Start the broker before recreating the worker and verify the mounted socket is reachable after a host reboot. No additional network listener is needed.
+
+```yaml
+services:
+  web:
+    environment:
+      COURSEKIND_ACCESS_SOCKET: /run/coursekind-access/access.sock
+    volumes:
+      - /run/coursekind-access:/run/coursekind-access:ro
+```
+
+Check signed admin and ordinary learner sessions separately. Verify a disposable invitation, first sign-in, revocation against the same tab and restoration. Check service status as well as health. An unavailable broker blocks protected requests with 503. Never remove this configuration to recover availability while revocations are in effect.
+
+Protect and back up the entire state directory with the learner database. It contains email addresses, subject hashes, an audit trail and replay state. Limit access and retention to operational needs. Stop new traffic and wait for in-progress invitations before changing the service. Restart it on code updates. Restore the matching ledger and reconcile later revocations before reopening traffic. Roll back to compatible enforcement or keep the gateway route closed.
+
+After an interrupted invitation, use **Check setup** in Admin. This verifies the original email, username, identity and grant and reconnects a matching account without new mail. If it fails, correlate the address in the ledger with Connect username `ck` followed by the invitation ID. Verify address, OIDC identity, email request and exact member grant. An uncertain row without a verified mapping cannot block that user. Restrict the affected account through Connect while reconciling. Never assume mail failure means no access was granted.

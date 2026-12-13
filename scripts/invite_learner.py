@@ -18,10 +18,15 @@ class InvitationError(Exception):
     pass
 
 
+class PreviewRejected(InvitationError):
+    """The manager did not proceed to confirmation."""
+
+
 @contextmanager
 def _learner_manifest():
     # Connect normally provisions memory banks and keys as a side effect of creation.
     # Use a fresh private snapshot for just this operation. Never edit live config.
+    prepared = False
     try:
         data = json.loads(DEPLOYMENT.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not data.get("authelia", {}).get("smtp"):
@@ -36,9 +41,12 @@ def _learner_manifest():
         ) as snapshot:
             json.dump(data, snapshot)
             snapshot.flush()
+            prepared = True
             yield snapshot.name
     except (ValueError, AttributeError, OSError):
-        raise InvitationError(
+        # Before yield no command ran. Cleanup after yield may follow a real write.
+        error = InvitationError if prepared else PreviewRejected
+        raise error(
             "Cannot prepare or remove private Connect configuration. Inspect host state."
         ) from None
 
@@ -105,12 +113,14 @@ def _request(username: str, email: str, manifest: str, apply: bool) -> None:
             if apply
             else "Preview rejected. Check operator permissions, existing account, grants and SMTP."
         )
+        if not apply:
+            raise PreviewRejected(message) from None
         raise InvitationError(message) from None
 
 
 def issue(username: str, email: str, *, confirm: bool = False) -> str:
     if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,63}", username):
-        raise InvitationError("Use a lowercase Connect username starting with a letter.")
+        raise PreviewRejected("Use a lowercase Connect username starting with a letter.")
     local, _, domain = email.partition("@")
     if (
         len(email) > 254
@@ -124,7 +134,7 @@ def issue(username: str, email: str, *, confirm: bool = False) -> str:
             email,
         )
     ):
-        raise InvitationError("Provide one valid learner email address.")
+        raise PreviewRejected("Provide one valid learner email address.")
     with _learner_manifest() as manifest:
         _request(username, email, manifest, False)
         if not confirm:

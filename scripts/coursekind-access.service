@@ -1,0 +1,20 @@
+[Unit]
+Description=CourseKind invitation broker
+After=local-fs.target
+
+[Service]
+Type=simple
+StateDirectory=coursekind-access
+StateDirectoryMode=0700
+RuntimeDirectory=coursekind-access
+RuntimeDirectoryMode=0711
+RuntimeDirectoryPreserve=yes
+EnvironmentFile=/etc/coursekind/access.env
+ExecStart=/usr/bin/python3 -IB /opt/coursekind/access_broker.py
+UMask=0077
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
