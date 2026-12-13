@@ -7,7 +7,7 @@
 
 - `frontend/src/components/workspace/RevisionPanel.test.tsx:82`: the regression opens/dismisses a generated draft before a manual draft, proving the second action replaces the prior focus trigger rather than merely exercising the initial null case.
 - `frontend/src/pages/Workspace.test.tsx:269`: the regression closes Plan with typed instructions, follows the primary Next action, and verifies visible controls and preserved text.
-- `.superpowers/sdd/2026-10-26-coursekind-product/task-5-report.md:59`: the follow-up accurately scopes the changes and distinguishes focused 15/full 200 frontend test results from unchanged backend/browser coverage; the inherited chunk warning remains disclosed.
+- the archived review notes: the follow-up accurately scopes the changes and distinguishes focused 15/full 200 frontend test results from unchanged backend/browser coverage; the inherited chunk warning remains disclosed.
 
 ### Issues
 

@@ -1,7 +1,7 @@
 ### Spec Compliance
 
 - ❌ Issues found: the required stale-state recovery action does not reliably restore a usable current selection when a module's objectives change. See Important finding below.
-- ⚠️ Cannot verify from diff: actual desktop/mobile CUA behavior, 46-case GitHub browser CI at acfbfd21630722f1f9df7f534e0c02df10e32ab0, and bounded live three-dimension qualification remain root acceptance gates, as identified in `.superpowers/sdd/2026-10-26-coursekind-product/task-4-report.md:38`.
+- ⚠️ Cannot verify from diff: actual desktop/mobile CUA behavior, 46-case GitHub browser CI at acfbfd21630722f1f9df7f534e0c02df10e32ab0, and bounded live three-dimension qualification remain root acceptance gates, as identified in the archived review notes.
 
 ### Strengths
 
@@ -22,7 +22,7 @@
 
 #### Minor (Nice to Have)
 
-- `.superpowers/sdd/2026-10-26-coursekind-product/task-4-report.md:31`: the build reports an inherited Vite large-chunk warning. This is a reported validation-noise limitation, not a new task defect or reason to expand this patch.
+- the archived review notes: the build reports an inherited Vite large-chunk warning. This is a reported validation-noise limitation, not a new task defect or reason to expand this patch.
 
 ### Assessment
 
