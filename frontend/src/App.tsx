@@ -6,6 +6,7 @@ import { ToastProvider } from './components/common/ToastProvider';
 import { LiveRegionProvider } from './components/common/LiveRegion';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
+import { WeeklyCheck } from './pages/WeeklyCheck';
 import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
 import { LearningPaths } from './pages/LearningPaths';
@@ -168,6 +169,7 @@ function App() {
             <Route path="/register" element={<Register />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Dashboard />} />
+              <Route path="/weekly/:courseId/:moduleId" element={<WeeklyCheck />} />
               <Route path="/workspaces" element={<Workspaces />} />
               <Route path="/workspaces/:workspaceId" element={<Workspace />} />
               {/* Learning Paths */}
