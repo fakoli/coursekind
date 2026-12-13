@@ -8,7 +8,7 @@ A hosted installation uses Anvil Connect invitations. Ask the operator for the C
 2. Follow the setup link on the trusted sign-in site. Enter and confirm your new password. The link expires. If the link is old or already used, request a fresh one through the sign-in page. Never forward the link, a code or a password.
 3. Open the CourseKind address supplied by the operator and sign in. If asked to register a second factor, choose **Methods**. Select a security key or **Time-based One-Time Password**, then **Register device**. In settings choose **Add** for the method you want.
 4. Check for **[Anvil Connect] Confirm your identity**. Enter the code in the same browser window and select **Verify**. Follow the device prompts. For an authenticator app, scan the QR code on your own device and enter the current code. Keep your enrollment details private.
-5. Return to CourseKind, complete sign-in and select **Engineering interview practice**. Open **Speech Lab companion**, make a prediction and try the first quiz. You can schedule a [one-week check](product/teach-back.md) from your results.
+5. Return to CourseKind, complete sign-in and review the OpenID Connect consent request if it appears. Confirm the application and permissions before accepting. On the dashboard select **Engineering interview practice**. Open **Speech Lab companion**, make a prediction and try the first quiz. You can schedule a [one-week check](product/teach-back.md) from your results.
 
 ## If you get stuck
 
