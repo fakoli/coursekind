@@ -1,3 +1,4 @@
+import { StarterCourses } from '../components/dashboard/StarterCourses';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../components/common/AuthContext';
@@ -105,6 +106,7 @@ export function Dashboard() {
       )}
 
       {/* Stats Grid */}
+      <StarterCourses />
       {stats && <StatsGrid stats={stats} />}
 
       {/* Two-column layout: Activity feed and Action cards */}
