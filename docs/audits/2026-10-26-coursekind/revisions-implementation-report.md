@@ -1,6 +1,6 @@
 # Task 3 — Scoped revisions, history and compensating restore
 
-Date: 2026-10-26. Origin: Codex worker on MacBook. Repository: `/Users/sekoudoumbouya/code/coursekind-local-v1`.
+Date: 2026-10-26. Origin: Codex worker on MacBook. Repository: `~/code/coursekind-local-v1`.
 
 Implementation commit: `928d7f9b3de59d75429edc6ba10e5f519033e31d` (`feat: add scoped revisions and conflict-safe content restore`). Review base: `9f48997` (root's intervening documentation commits only); original assigned Task2 base was `81bb7d20dcdd500e7433abe6b12220e8d02bc756`.
 

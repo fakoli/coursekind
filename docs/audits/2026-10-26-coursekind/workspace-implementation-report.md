@@ -2,7 +2,7 @@
 
 Status: Implemented, worker checks passed; independent review found CK-T1-01, addressed in fix round 1 below. Root owns acceptance, CUA and fixed-commit browser CI.
 
-This ignored report was recreated from the worker's retained session after macOS cloud storage evicted the Documents checkout. Active checkout is now `/Users/sekoudoumbouya/code/coursekind-local-v1`; old Documents checkout remains untouched. Root recovered committed history, ledger and seven UI evidence records. No secret or user data was inspected during recovery.
+This ignored report was recreated from the worker's retained session after macOS cloud storage evicted the Documents checkout. Active checkout is now `~/code/coursekind-local-v1`; old Documents checkout remains untouched. Root recovered committed history, ledger and seven UI evidence records. No secret or user data was inspected during recovery.
 
 ## Original implementation commits
 
@@ -36,7 +36,7 @@ Root accepted new workspace-only card count 1–20 and quiz count 1–10, defaul
 - `cd frontend && npm run test` —160 passed across33 files.
 - Frontend lint/build and scoped new-backend Ruff checks passed; git diff --check passed.
 - `npm run test:e2e:types` passed; `npm run test:e2e:list` listed the existing40 scenarios in4 files. Existing mobile selector changed Dashboard→Home without weakening assertions.
-- All frontend commands explicitly used Node24.18.0 from `/Users/sekoudoumbouya/.nvm/versions/node/v24.18.0/bin` and login:false.
+- All frontend commands explicitly used Node24.18.0 from `~/.nvm/versions/node/v24.18.0/bin` and login:false.
 - Existing Vite large-chunk warning retained as a known limitation; no claim of pristine/warning-free build output.
 
 ## Root CUA and review
@@ -56,7 +56,7 @@ Rendered regressions: archive→restore→edit→save submits versions[1,2,3] an
 Exact red command, run from recovered active checkout:
 
 ```sh
-export PATH="/Users/sekoudoumbouya/.nvm/versions/node/v24.18.0/bin:$PATH"
+export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
 cd frontend
 npm run test -- src/pages/Workspaces.test.tsx src/pages/Workspace.test.tsx
 ```
@@ -90,10 +90,10 @@ Shared Hindsight recall succeeded during original work; attempted post-work rete
 
 ### Fix round 1 final verification
 
-Exact command from `/Users/sekoudoumbouya/code/coursekind-local-v1/frontend`, login:false:
+Exact command from `~/code/coursekind-local-v1/frontend`, login:false:
 
 ```sh
-export PATH="/Users/sekoudoumbouya/.nvm/versions/node/v24.18.0/bin:$PATH"
+export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
 set -e
 node --version
 npm run test

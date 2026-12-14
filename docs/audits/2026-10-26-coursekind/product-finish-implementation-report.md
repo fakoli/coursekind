@@ -1,6 +1,6 @@
 # Task 5 implementation and verification report
 
-Date: 26 October 2026. Host: MacBook. Repository: `/Users/sekoudoumbouya/code/coursekind-local-v1`. Worker began at `3e368dd01f5b44e7a110d9cf9edea5d910a86507`; root added audit-only commit `81089c7937f9a476c56f4aed60c99f5fe332928b` during implementation. Use `81089c7` as the scoped review base. This report describes the fixed code tree committed with it; the parent handoff gives the resulting exact commit SHA. No remote CI or root CUA result is inferred from local tests.
+Date: 26 October 2026. Host: MacBook. Repository: `~/code/coursekind-local-v1`. Worker began at `3e368dd01f5b44e7a110d9cf9edea5d910a86507`; root added audit-only commit `81089c7937f9a476c56f4aed60c99f5fe332928b` during implementation. Use `81089c7` as the scoped review base. This report describes the fixed code tree committed with it; the parent handoff gives the resulting exact commit SHA. No remote CI or root CUA result is inferred from local tests.
 
 ## Changes and acceptance coverage
 

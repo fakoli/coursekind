@@ -80,7 +80,7 @@ No command requiring service API keys was executed.
 
 | Command | Result |
 | --- | --- |
-| `node --version` with `/Users/sekoudoumbouya/.nvm/versions/node/v24.18.0/bin` first in PATH | v24.18.0 |
+| `node --version` with `~/.nvm/versions/node/v24.18.0/bin` first in PATH | v24.18.0 |
 | `env -u DEBUG /tmp/study-buddy-baseline-20261026/backend/.venv/bin/python -m pytest tests -q` in backend | 272 passed,38.84s; Python3.14.6 isolated environment; no backend production changes afterward |
 | `npm run test` final Node24 | 129 passed/30files,3.61s |
 | `npm run test` final Node22.16.0 | 129 passed/30files,3.60s |
