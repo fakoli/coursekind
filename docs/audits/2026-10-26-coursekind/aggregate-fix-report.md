@@ -1,6 +1,6 @@
 # Coursekind consolidated R1–R5 repair report
 
-Date: 2026-10-26. Originating host: MacBook. Repository: `/Users/sekoudoumbouya/code/coursekind-local-v1`.
+Date: 2026-10-26. Originating host: MacBook. Repository: `~/code/coursekind-local-v1`.
 
 Review requirement package: `/tmp/coursekind-aggregate-review.md`, all R1–R5. Product constraints and Task 5 interfaces were read before implementation. Implementation began from `4744158d05c1a1f07b20c4e2ca2fd45152ab4f39`. Root independently committed audit/docs at `1a42027` during this work. This worker committed only its 27 production/test files as **`c634312ff869143006d96a429352fddf815fdc2d`**. Root's uncommitted `docs/product/morning-report-2026-10-26.md` was preserved and not staged. No push, merge or deployment was performed. No subagents, local browser/Playwright execution, live external inference or secret access.
 
@@ -100,7 +100,7 @@ This also recovers previously saved authorized output: discovery reads existing 
 
 ## Follow-up commands and results
 
-Every command used the active repo `/Users/sekoudoumbouya/code/coursekind-local-v1`, explicit workdir and `login:false`. Frontend commands used `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`; backend commands used its existing Python 3.14 `.venv`.
+Every command used the active repo `~/code/coursekind-local-v1`, explicit workdir and `login:false`. Frontend commands used `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`; backend commands used its existing Python 3.14 `.venv`.
 
 - From `backend`: `.venv/bin/python -m pytest tests/test_workspace_discovery.py -q --show-capture=no` — **8 passed in 1.53s**.
 - From repo: `npm --prefix frontend test -- src/pages/Workspace.test.tsx src/components/workspace/WorkspaceHistory.test.tsx src/components/workspace/RevisionPanel.test.tsx src/components/workspace/WorkspaceContinuity.test.tsx` — **24 passed in 2.89s**.

@@ -2,7 +2,7 @@
 
 26 October 2026 · MacBook · production code `4868fd2`
 
-Study Buddy is now **Coursekind**: “Turn a goal into a course you can keep improving.” The local app is running at [Workspaces](http://127.0.0.1:5173/workspaces), with the existing login, data and Anvil default preserved. The active checkout is `/Users/sekoudoumbouya/code/coursekind-local-v1`; the cloud-stalled Documents checkout was left untouched.
+Study Buddy is now **Coursekind**: “Turn a goal into a course you can keep improving.” The local app is running at [Workspaces](http://127.0.0.1:5173/workspaces), with the existing login, data and Anvil default preserved. The active checkout is `~/code/coursekind-local-v1`; the cloud-stalled Documents checkout was left untouched.
 
 [Draft PR #23](https://github.com/fakoli/my-ai-study-buddy/pull/23) contains the baseline repairs and product build. It has not been merged or deployed publicly. The product is a credible local v1; public relaunch operations remain a separate stage.
 

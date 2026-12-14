@@ -1,6 +1,6 @@
 # Task 4 implementation handoff — optional TypeSafe/Jev review
 
-Date: 2026-10-26. Origin: MacBook, `/Users/sekoudoumbouya/code/coursekind-local-v1`.
+Date: 2026-10-26. Origin: MacBook, `~/code/coursekind-local-v1`.
 Assigned production base: `cc6fd8fc46270952af104347e271755e76ee68be`; root's intervening docs-only checkpoint is `94e59be`. This report accompanies the implementation commit titled `feat: add optional typed material review with Jev`; the exact commit SHA is in the worker handoff. No merge, push, deployment, live provider inference, browser execution, secret/config-file changes or running-server changes were performed by this worker.
 
 ## Delivered interfaces
